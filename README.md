@@ -27,7 +27,7 @@ games/
   _template/          Copy this to start a new game
   football/           Turn-based football on a board of simple shapes (vs the computer, or online with a friend)
     game.js           The board: field, goals, players and ball
-    play.js           The turns: planning, the computer's moves, playing them out, goals
+    play.js           The turns (the other .js files are listed under "Football code")
     themes.css        Colours and line sizes of the board; add new themes here
 ```
 
