@@ -1,7 +1,7 @@
 (function () {
-  // Football field and game pieces drawn with simple shapes. No gameplay yet:
-  // this draws one still scene, and exposes the drawing helpers on
-  // window.FootballScene so a game can reuse them later.
+  // The football board: field, goals, players and ball drawn with simple shapes.
+  // play.js adds the turn-based game on top; it uses the helpers exposed on
+  // window.FootballScene and draws its plans through the hooks.
   //
   // All colours and line sizes come from CSS variables in themes.css, so this
   // file only knows shapes and positions.
@@ -25,7 +25,7 @@
   const TEAMS = { home: { dir: 1 }, away: { dir: -1 } };
 
   const container = document.getElementById('game');
-  const { ctx } = createCanvas(container, HEIGHT, WIDTH);
+  const { canvas, ctx } = createCanvas(container, HEIGHT, WIDTH);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -46,11 +46,16 @@
       lineWidth: n('line-width'),
       goalLine: v('goal-line'),
       goalNet: v('goal-net'),
-      home: { line: v('home-line'), fill: v('home-fill') },
-      away: { line: v('away-line'), fill: v('away-fill') },
+      home: { line: v('home-line'), fill: v('home-fill'), number: v('home-number') },
+      away: { line: v('away-line'), fill: v('away-fill'), number: v('away-number') },
+      numberSize: n('number-size'),
       arrowOpacity: n('arrow-opacity'),
       keeperCorner: n('keeper-corner'),
       ball: { line: v('ball-line'), fill: v('ball-fill') },
+      planOpacity: n('plan-opacity'),
+      planWidth: n('plan-width'),
+      selectLine: v('select-line'),
+      blockedLine: v('blocked-line'),
     };
     return theme;
   }
@@ -142,15 +147,31 @@
     ctx.fill();
     ctx.stroke();
 
+    // A small marker on the rim points the way the team attacks.
     ctx.globalAlpha = theme.arrowOpacity;
     ctx.fillStyle = colors.line;
     ctx.beginPath();
-    ctx.moveTo(p.x + dir * 7, p.y);
-    ctx.lineTo(p.x - dir * 4, p.y - 6);
-    ctx.lineTo(p.x - dir * 4, p.y + 6);
+    ctx.moveTo(p.x + dir * (r + 5), p.y);
+    ctx.lineTo(p.x + dir * (r - 1), p.y - 5);
+    ctx.lineTo(p.x + dir * (r - 1), p.y + 5);
     ctx.closePath();
     ctx.fill();
     ctx.globalAlpha = 1;
+
+    drawNumber(p.number, p.x, p.y, colors.number);
+  }
+
+  /** A shirt number centred on (x, y), turned back upright because the board is drawn rotated. */
+  function drawNumber(number, x, y, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = color;
+    ctx.font = `700 ${theme.numberSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(number), 0, 0.5);
+    ctx.restore();
   }
 
   /** The ball: a circle with a centre dot. */
@@ -167,18 +188,37 @@
   function lineup(team) {
     const { dir } = TEAMS[team];
     const own = dir > 0 ? FIELD.left : FIELD.right;
-    const at = (dx, dy, keeper = false) => ({ team, keeper, x: own + dir * dx, y: FIELD.cy + dy });
+    const at = (number, dx, dy, keeper = false) => ({ team, number, keeper, r: PLAYER_R, x: own + dir * dx, y: FIELD.cy + dy });
+    // Shirt numbers 1 to 5: the keeper is 1, then the two defenders, then the two forwards.
     return [
-      at(22, 0, true),
-      at(150, -90), at(150, 90),
-      at(270, -40), at(270, 40),
+      at(1, 22, 0, true),
+      at(2, 150, -90), at(3, 150, 90),
+      at(4, 270, -40), at(5, 270, 40),
     ];
   }
 
   const scene = {
     players: [...lineup('home'), ...lineup('away')],
-    ball: { x: FIELD.cx, y: FIELD.cy },
+    ball: { r: BALL_R, x: FIELD.cx, y: FIELD.cy },
   };
+
+  // Layers a game can draw on the board, in pitch coordinates: `under` is drawn
+  // after the field and goals, `over` after the players and ball.
+  const hooks = { under() {}, over() {} };
+
+  /** Converts a pointer position (clientX, clientY) to pitch coordinates. */
+  function toPitch(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    const sx = ((clientX - r.left) / r.width) * HEIGHT;
+    const sy = ((clientY - r.top) / r.height) * WIDTH;
+    return { x: sy, y: HEIGHT - sx }; // the board is drawn rotated 90 degrees
+  }
+
+  /** Converts pitch coordinates to a pointer position, for tests. */
+  function toClient(x, y) {
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + ((HEIGHT - y) / HEIGHT) * r.width, y: r.top + (x / WIDTH) * r.height };
+  }
 
   function drawScene() {
     ctx.save();
@@ -187,8 +227,10 @@
     drawField();
     drawGoal(-1);
     drawGoal(1);
+    hooks.under();
     for (const p of scene.players) drawPlayer(p);
     drawBall(scene.ball);
+    hooks.over();
     ctx.restore();
   }
 
@@ -200,7 +242,7 @@
 
   window.FootballScene = {
     WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, TEAMS,
-    ctx, scene, drawField, drawGoal, drawPlayer, drawBall, drawScene,
-    readTheme, setTheme,
+    canvas, ctx, scene, drawField, drawGoal, drawPlayer, drawBall, drawNumber, drawScene,
+    readTheme, setTheme, theme: () => theme, hooks, toPitch, toClient,
   };
 })();

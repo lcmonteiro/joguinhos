@@ -30,11 +30,27 @@
   --home-fill: #8fb0f4;
   --away-line: #c2361f;         /* away team (attacks up the screen) */
   --away-fill: #f2a08f;
+  --home-number: #0b2a8a;       /* shirt numbers 1 to 5 */
+  --away-number: #7f1d12;
+  --number-size: 14;
   --arrow-opacity: 1;           /* arrow on each player showing its attack direction */
   --keeper-corner: 5;           /* corner radius of the keeper's square */
 
   --ball-line: #111827;
   --ball-fill: #ffffff;
+
+  --plan-opacity: 0.65;         /* planned paths and the spots they lead to */
+  --plan-width: 2;
+  --select-line: #111827;       /* ring around the selected player or ball */
+  --blocked-line: #dc2626;      /* a plan cut short by another player */
+
+  --go-bg: #1d4ed8;             /* the Go button */
+  --go-text: #ffffff;
+  --go-glow: rgba(29, 78, 216, 0.35);
+
+  --score-bg: #ffffff;          /* the scoreboard */
+  --score-text: #111827;
+  --score-muted: #6b7280;
 }
 
 /*
@@ -54,7 +70,20 @@
   --home-fill: #1f3c7d;
   --away-line: #ff8a6e;
   --away-fill: #7d3022;
+  --home-number: #f3f4f6;
+  --away-number: #f3f4f6;
 
   --ball-line: #f3f4f6;
   --ball-fill: #4b5563;
+
+  --select-line: #f3f4f6;
+  --blocked-line: #ff6b6b;
+
+  --go-bg: #7aa5ff;
+  --go-text: #0f1115;
+  --go-glow: rgba(122, 165, 255, 0.4);
+
+  --score-bg: #1f242d;
+  --score-text: #f3f4f6;
+  --score-muted: #9aa3af;
 }
