@@ -121,6 +121,6 @@
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS },
     match, other, holder, spotOf,
-    ballOk, limitPlayer, limitBall, setPlayerPlan, setBallPlan, clearPlans, kickoff,
+    ballOk, playerOk, limitPlayer, limitBall, setPlayerPlan, setBallPlan, clearPlans, kickoff,
   };
 })();

@@ -10,6 +10,7 @@
   // Where things are:
   //   rules.js     limits, possession, plans, kick-off and the match state
   //   dribble.js   dribbling and stealing
+  //   magnet.js    the pull of the ball on nearby players
   //   turn.js      playing a turn out, step by step, and spotting goals
   //   bot.js       the computer opponent
   //   sync.js      the messages of an online match (online.js is the connection)

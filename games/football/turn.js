@@ -20,6 +20,7 @@
       t: 0,
       clock: 0,
       dribble: null,
+      drawn: new Map(),        // how far the ball has pulled each player off his plan (magnet.js)
       moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y, stopped: false })),
       ball: ballPlan && { passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
     };
@@ -37,13 +38,16 @@
 
     for (const m of run.moves) {
       if (m.stopped) continue;
-      const x = lerp(m.sx, m.tx, s);
-      const y = lerp(m.sy, m.ty, s);
+      const drawn = run.drawn.get(m.p);
+      const x = lerp(m.sx, m.tx, s) + (drawn?.x || 0);
+      const y = lerp(m.sy, m.ty, s) + (drawn?.y || 0);
+      if (drawn && !F.playerOk(m.p, x, y)) continue;
       // A player stops when a step would bring him into another player.
       if (firstHit(m.p, x, y, players, GAP)) m.stopped = true;
       else { m.p.x = x; m.p.y = y; }
     }
 
+    F.magnet.pull(run, dt);
     if (run.dribble) F.dribble.move(run);
 
     const b = run.ball;
@@ -53,6 +57,12 @@
       // The ball stops when it meets a player, other than the one who played it.
       if (firstHit(ball, x, y, players.filter((p) => p !== b.passer))) b.stopped = true;
       else { ball.x = x; ball.y = y; }
+    }
+
+    // A player on the move who wins a ball that isn't flying takes it with him.
+    if (!run.dribble && !(b && !b.stopped)) {
+      const winner = F.holder();
+      if (winner && winner !== b?.passer) run.dribble = F.dribble.start(run, winner);
     }
 
     return run.t >= TURN_SECONDS;
