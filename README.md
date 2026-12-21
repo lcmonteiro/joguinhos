@@ -4,6 +4,8 @@ Small games made with plain JavaScript and HTML. No build step, no dependencies.
 
 ## Play
 
+**[Play the games here](https://lcmonteiro.github.io/joguinhos/)**
+
 The games are a static website published on GitHub Pages. Every push to `main` deploys it with the workflow in `.github/workflows/pages.yml`.
 
 One-time setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. The site is then at `https://<user>.github.io/joguinhos/`.
