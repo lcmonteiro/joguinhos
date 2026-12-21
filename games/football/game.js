@@ -42,6 +42,7 @@
       boardBg: v('board-bg'),
       fieldFill: v('field-fill'),
       fieldLine: v('field-line'),
+      fieldLineWidth: n('field-line-width'),
       lineWidth: n('line-width'),
       goalLine: v('goal-line'),
       goalNet: v('goal-net'),
@@ -83,11 +84,11 @@
     ctx.fillRect(left, top, right - left, bottom - top);
 
     const line = theme.fieldLine;
-    stroke(line);
+    stroke(line, theme.fieldLineWidth);
     ctx.strokeRect(left, top, right - left, bottom - top);
     ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, bottom); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, 60, 0, Math.PI * 2); ctx.stroke();
-    dot(cx, cy, 3.5, line);
+    dot(cx, cy, 3, line);
 
     for (const side of [-1, 1]) {
       const x = side < 0 ? left : right;
@@ -98,7 +99,7 @@
       ctx.strokeRect(side < 0 ? x : x - boxW, cy - boxH / 2, boxW, boxH);
       ctx.strokeRect(side < 0 ? x : x - smallW, cy - smallH / 2, smallW, smallH);
       const spotX = x - side * 80;
-      dot(spotX, cy, 3.5, line);
+      dot(spotX, cy, 3, line);
       const a = Math.acos(30 / 50);
       ctx.beginPath();
       if (side < 0) ctx.arc(spotX, cy, 50, -a, a);

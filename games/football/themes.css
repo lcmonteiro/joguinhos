@@ -10,38 +10,39 @@
  * Any variable a theme leaves out keeps its default value.
  */
 
-/* Default: white field, dark lines, players and ball outlined in their own colour. */
+/* Default: light and quiet field so the players and ball stand out. */
 #game {
-  --board-bg: #ffffff;          /* the whole canvas, including around the field */
-  --field-fill: #ffffff;        /* inside the touch lines */
-  --field-line: #1f2328;        /* touch lines, boxes, circle, spots, corner arcs */
-  --line-width: 2.5;            /* every outline, in board pixels */
+  --board-bg: #f4f3ef;          /* the whole canvas, including around the field */
+  --field-fill: #fbfaf7;        /* inside the touch lines */
+  --field-line: #c8ccd2;        /* touch lines, boxes, circle, spots, corner arcs */
+  --field-line-width: 1.5;      /* field lines, in board pixels */
+  --line-width: 2.5;            /* outlines of goals, players and ball */
 
-  --goal-line: #1f2328;         /* goal frame */
-  --goal-net: #d0d4d9;          /* thin net lines */
+  --goal-line: #6b7280;         /* goal frame */
+  --goal-net: #dde0e4;          /* thin net lines */
 
-  --home-line: #3d7be0;         /* home team (attacks down the screen) */
-  --home-fill: #d6e4fa;
-  --away-line: #e5533d;         /* away team (attacks up the screen) */
-  --away-fill: #fadbd5;
+  --home-line: #1d4ed8;         /* home team (attacks down the screen) */
+  --home-fill: #8fb0f4;
+  --away-line: #c2361f;         /* away team (attacks up the screen) */
+  --away-fill: #f2a08f;
   --arrow-opacity: 1;           /* arrow on each player showing its attack direction */
   --keeper-corner: 5;           /* corner radius of the keeper's square */
 
-  --ball-line: #4a5058;
-  --ball-fill: #eceef1;
+  --ball-line: #111827;
+  --ball-fill: #ffffff;
 }
 
-/* Example: grass pitch with white lines. */
+/* Grass: deep green field with soft white lines and light players. */
 #game[data-board-theme="grass"] {
-  --board-bg: #2f7d3b;
-  --field-fill: #37883f;
-  --field-line: #ffffff;
+  --board-bg: #23562f;
+  --field-fill: #2b6638;
+  --field-line: rgba(255, 255, 255, 0.45);
   --goal-line: #ffffff;
-  --goal-net: rgba(255, 255, 255, 0.35);
-  --home-line: #1d4fa8;
-  --home-fill: #9cc0f5;
-  --away-line: #b8321f;
-  --away-fill: #f5b3a8;
-  --ball-line: #1f2328;
+  --goal-net: rgba(255, 255, 255, 0.25);
+  --home-line: #1e3a8a;
+  --home-fill: #dbe6ff;
+  --away-line: #991b1b;
+  --away-fill: #ffe1dc;
+  --ball-line: #111827;
   --ball-fill: #ffffff;
 }
