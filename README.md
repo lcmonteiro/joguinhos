@@ -59,6 +59,8 @@ All colours and line sizes of the football board live in `games/football/themes.
 
 The board's colours for the site's dark mode are in the last block of `themes.css`. A named board theme still wins over them.
 
+A player on the ball who moves dribbles it in small touches; between touches an opponent close to the ball can take it. A planned pass or shot replaces the dribble.
+
 ## Online play (football)
 
 `games/football/online.js` connects two phones over WebRTC with [PeerJS](https://peerjs.com) (vendored in `shared/vendor/`, MIT). The host taps **Play online → Host a match** and shares the link or 5-character code; the guest opens it and plays red. PeerJS's free public broker is used only for the first handshake; moves then go phone to phone. The host runs the match and sends the result after each turn. On strict mobile networks a direct connection can fail; that would need a TURN relay.

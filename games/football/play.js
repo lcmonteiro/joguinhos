@@ -31,6 +31,11 @@
   const POSSESS = CONTACT + 7;   // a player this close to the ball has it
   const BOX = 110;               // depth of the penalty area; keepers stay inside
   const TURN_SECONDS = 1.4;      // how long the moves take to play out
+  const TICK = 1 / 120;          // fixed simulation step, so every screen plays a turn the same way
+  const TOUCH_EVERY = 55;        // a dribbling player touches the ball about this often (distance)
+  const TOUCH_REACH = 24;        // how far a touch pushes the ball ahead of the player's feet
+  const STEAL_REACH = CONTACT + 14; // an opponent this close to a loose ball can take it
+  const STEAL_WAIT = 0.15;       // seconds after the ball changes feet before it can again
   const GOAL_PAUSE = 900;        // ms before the restart after a goal
 
   const kickoffSpots = players.map((p) => ({ x: p.x, y: p.y }));
@@ -150,8 +155,8 @@
           setBallPlan(pass.dest.x, pass.dest.y);
         } else {
           const run = setPlayerPlan(owner, owner.x - 100, owner.y + (goalY - owner.y) * 0.25);
-          const to = run || owner;
-          setBallPlan(to.x - (CONTACT + 1), to.y);
+          // With no ball move planned he dribbles; if he can't move, he nudges it ahead.
+          if (!run) setBallPlan(owner.x - (CONTACT + 1), owner.y);
         }
       }
     }
@@ -177,19 +182,88 @@
   function startRun() {
     phase = 'run';
     selected = null;
+    const owner = holder();
+    const passing = !!ballPlan;
     run = {
       t: 0,
+      clock: 0,
+      dribble: null,
       moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y, stopped: false })),
       ball: ballPlan && { sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
     };
+    // A player on the ball takes it with him, unless a pass or shot was planned.
+    if (owner && !passing) run.dribble = startDribble(owner);
     plans.clear();
     ballPlan = null;
     updateControls();
   }
 
+  // --- Dribbling ------------------------------------------------------------
+  // A player who moves with the ball plays it in little touches: the ball runs
+  // ahead, faster than he does, and he catches up with it. While it is away from
+  // his feet, an opponent close to it can take it.
+
+  /** The dribble of player p for the rest of his move, or null when he is not going anywhere. */
+  function startDribble(p, after = 0) {
+    const m = run.moves.find((mv) => mv.p === p);
+    if (!m || m.stopped) return null;
+    const total = Math.hypot(m.tx - p.x, m.ty - p.y);
+    if (total < 8) return null;
+    return {
+      p, m, total,
+      x: p.x, y: p.y,                                    // where he started dribbling
+      touches: Math.max(1, Math.round(total / TOUCH_EVERY)),
+      from: Math.atan2(ball.y - p.y, ball.x - p.x),      // where the ball is around him
+      reach: dist(p, ball),
+      to: Math.atan2(m.ty - p.y, m.tx - p.x),            // where he is heading
+      after,                                             // no stealing before this time
+    };
+  }
+
+  function moveDribble() {
+    const d = run.dribble;
+    const p = d.p;
+    // A player who is stopped leaves the ball where it is.
+    if (d.m.stopped) { run.dribble = null; return; }
+    const done = Math.min(1, Math.hypot(p.x - d.x, p.y - d.y) / d.total);
+    const phaseOfTouch = done >= 0.999 ? 0 : (done * d.touches) % 1;
+    // A quick push away, then he closes in on it again.
+    const push = phaseOfTouch < 0.35 ? Math.sin((phaseOfTouch / 0.35) * (Math.PI / 2)) : (1 - phaseOfTouch) / 0.65;
+    // The first touch also brings the ball round in front of him.
+    const turned = Math.min(1, done * d.touches * 3);
+    const swing = Math.atan2(Math.sin(d.to - d.from), Math.cos(d.to - d.from));
+    const angle = d.from + swing * turned;
+    const reach = lerp(d.reach, CONTACT + 1, turned) + TOUCH_REACH * push;
+    let x = p.x + Math.cos(angle) * reach;
+    let y = p.y + Math.sin(angle) * reach;
+    if (!ballOk(x, y)) {
+      x = clamp(x, FIELD.left + B, FIELD.right - B);
+      y = clamp(y, FIELD.top + B, FIELD.bottom - B);
+    }
+
+    if (run.t >= d.after) {
+      // Anyone the ball runs into takes it; an opponent also when it is loose and within his reach.
+      const loose = Math.hypot(x - p.x, y - p.y) > POSSESS;
+      const rivals = players.filter((q) => q !== p
+        && Math.hypot(x - q.x, y - q.y) < (loose && q.team !== p.team ? STEAL_REACH : CONTACT));
+      const taker = nearest(rivals, x, y);
+      if (taker) {
+        // It goes to his feet, on the side it came from.
+        const a = Math.atan2(y - taker.y, x - taker.x);
+        ball.x = taker.x + Math.cos(a) * (CONTACT + 1);
+        ball.y = taker.y + Math.sin(a) * (CONTACT + 1);
+        run.dribble = startDribble(taker, run.t + STEAL_WAIT);
+        return;
+      }
+    }
+    ball.x = x;
+    ball.y = y;
+  }
+
   /** Moves everything on by dt seconds. Returns true when the turn is over. */
   function advance(dt) {
     run.t = Math.min(run.t + dt, TURN_SECONDS);
+    if (TURN_SECONDS - run.t < 1e-6) run.t = TURN_SECONDS; // adding up ticks can fall a hair short
     const s = smoothstep(run.t / TURN_SECONDS);
     goButton.style.setProperty('--progress', (run.t / TURN_SECONDS).toFixed(3));
 
@@ -201,6 +275,8 @@
       if (firstHit(m.p, x, y, players, GAP)) m.stopped = true;
       else { m.p.x = x; m.p.y = y; }
     }
+
+    if (run.dribble) moveDribble();
 
     const b = run.ball;
     if (b && !b.stopped) {
@@ -277,10 +353,16 @@
 
   /** Steps the turn by dt and redraws. Returns true when the turn is over. */
   function step(dt) {
-    const over = advance(dt);
+    run.clock = Math.min(run.clock + dt, TURN_SECONDS);
+    const guest = online?.role === 'guest';
+    let over = run.t >= TURN_SECONDS;
+    let scorer = null;
+    while (!over && !scorer && run.t < run.clock - 1e-9) {
+      over = advance(TICK);
+      if (!guest) scorer = goalScoredBy();
+    }
     // The online guest only shows the turn; the host decides the result and sends it.
-    if (online?.role === 'guest') { S.drawScene(); return over; }
-    const scorer = goalScoredBy();
+    if (guest) { S.drawScene(); return over; }
     if (scorer) { goal(scorer); S.drawScene(); return true; }
     if (over) finishTurn();
     S.drawScene();
@@ -664,6 +746,6 @@
     setPlayerPlan, setBallPlan, limitPlayer, limitBall, planCpu,
     select(sel) { selected = sel; S.drawScene(); },
     get state() { return { phase, selected, score, plans, ballPlan }; },
-    constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, TURN_SECONDS },
+    constants: { TOUCH_REACH, MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, TURN_SECONDS },
   };
 })();
