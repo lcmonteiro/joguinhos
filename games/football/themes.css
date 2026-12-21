@@ -36,3 +36,25 @@
   --ball-line: #111827;
   --ball-fill: #ffffff;
 }
+
+/*
+ * Dark mode of the site (shared/theme.js sets data-theme="dark" on <html>).
+ * :where() keeps this block weaker than a named theme, so a data-board-theme
+ * still wins when one is picked.
+ */
+:where(:root[data-theme="dark"]) #game {
+  --board-bg: #0f1115;
+  --field-fill: #161a20;
+  --field-line: #3a414c;
+
+  --goal-line: #9aa3af;
+  --goal-net: #2a3038;
+
+  --home-line: #7aa5ff;
+  --home-fill: #1f3c7d;
+  --away-line: #ff8a6e;
+  --away-fill: #7d3022;
+
+  --ball-line: #f3f4f6;
+  --ball-fill: #4b5563;
+}

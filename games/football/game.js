@@ -195,6 +195,9 @@
   // Start with the theme from ?theme=<name>, or the one set in the HTML.
   setTheme(new URLSearchParams(location.search).get('theme') || container.dataset.boardTheme);
 
+  // Redraw when the site switches between light and dark mode.
+  window.Theme.onChange(() => { readTheme(); drawScene(); });
+
   window.FootballScene = {
     WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, TEAMS,
     ctx, scene, drawField, drawGoal, drawPlayer, drawBall, drawScene,
