@@ -1,0 +1,47 @@
+/*
+ * Football board themes.
+ *
+ * Every colour and line size the board uses comes from these variables, so the
+ * look can change here without touching game.js. The default theme is set on
+ * #game; another theme is picked with data-board-theme="<name>" on #game, or by
+ * opening the page with ?theme=<name>.
+ *
+ * To add a theme, copy a block below, give it a new name and change the values.
+ * Any variable a theme leaves out keeps its default value.
+ */
+
+/* Default: white field, dark lines, players and ball outlined in their own colour. */
+#game {
+  --board-bg: #ffffff;          /* the whole canvas, including around the field */
+  --field-fill: #ffffff;        /* inside the touch lines */
+  --field-line: #1f2328;        /* touch lines, boxes, circle, spots, corner arcs */
+  --line-width: 2.5;            /* every outline, in board pixels */
+
+  --goal-line: #1f2328;         /* goal frame */
+  --goal-net: #d0d4d9;          /* thin net lines */
+
+  --home-line: #3d7be0;         /* home team (attacks down the screen) */
+  --home-fill: #d6e4fa;
+  --away-line: #e5533d;         /* away team (attacks up the screen) */
+  --away-fill: #fadbd5;
+  --arrow-opacity: 1;           /* arrow on each player showing its attack direction */
+  --keeper-corner: 5;           /* corner radius of the keeper's square */
+
+  --ball-line: #4a5058;
+  --ball-fill: #eceef1;
+}
+
+/* Example: grass pitch with white lines. */
+#game[data-board-theme="grass"] {
+  --board-bg: #2f7d3b;
+  --field-fill: #37883f;
+  --field-line: #ffffff;
+  --goal-line: #ffffff;
+  --goal-net: rgba(255, 255, 255, 0.35);
+  --home-line: #1d4fa8;
+  --home-fill: #9cc0f5;
+  --away-line: #b8321f;
+  --away-fill: #f5b3a8;
+  --ball-line: #1f2328;
+  --ball-fill: #ffffff;
+}

@@ -1,0 +1,8 @@
+/* Page layout for the football board: make the field as large as the screen allows,
+   keeping its 520 x 800 shape. Colours live in themes.css. */
+.game-page { padding: 0.5rem; gap: 0.5rem; }
+.game-page #game canvas {
+  width: min(100%, calc((100dvh - 3rem) * 0.65)) !important;
+  border-radius: 0;
+  background: var(--board-bg);
+}

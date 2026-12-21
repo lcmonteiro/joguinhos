@@ -2,6 +2,9 @@
   // Football field and game pieces drawn with simple shapes. No gameplay yet:
   // this draws one still scene, and exposes the drawing helpers on
   // window.FootballScene so a game can reuse them later.
+  //
+  // All colours and line sizes come from CSS variables in themes.css, so this
+  // file only knows shapes and positions.
   const { createCanvas } = window.Engine;
 
   // The pitch is laid out lengthwise (800 x 520) and drawn rotated 90 degrees,
@@ -18,43 +21,73 @@
   const PLAYER_R = 14;
   const BALL_R = 7;
 
-  // One visual style for every element: flat fills, no shadows, and the same
-  // line weight for every outline.
-  const INK = '#1f2328';
-  const LINE = 2.5;
-  const NET = '#d0d4d9';
+  // Home attacks to the right (+1), away attacks to the left (-1) in pitch space.
+  const TEAMS = { home: { dir: 1 }, away: { dir: -1 } };
 
-  // Blue attacks to the right (+1), red attacks to the left (-1).
-  // Each object is outlined in its own colour and filled with a soft tint of it.
-  const TEAMS = {
-    blue: { dir: 1, color: '#3d7be0', soft: '#d6e4fa' },
-    red: { dir: -1, color: '#e5533d', soft: '#fadbd5' },
-  };
-  const BALL = { color: '#4a5058', soft: '#eceef1' };
-
-  const { ctx } = createCanvas(document.getElementById('game'), HEIGHT, WIDTH);
+  const container = document.getElementById('game');
+  const { ctx } = createCanvas(container, HEIGHT, WIDTH);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  function ink(width = LINE) {
-    ctx.strokeStyle = INK;
-    ctx.fillStyle = INK;
+  // --- Theme ----------------------------------------------------------------
+
+  let theme;
+
+  /** Reads the current theme's CSS variables from #game. */
+  function readTheme() {
+    const css = getComputedStyle(container);
+    const v = (name) => css.getPropertyValue(`--${name}`).trim();
+    const n = (name) => parseFloat(v(name));
+    theme = {
+      boardBg: v('board-bg'),
+      fieldFill: v('field-fill'),
+      fieldLine: v('field-line'),
+      lineWidth: n('line-width'),
+      goalLine: v('goal-line'),
+      goalNet: v('goal-net'),
+      home: { line: v('home-line'), fill: v('home-fill') },
+      away: { line: v('away-line'), fill: v('away-fill') },
+      arrowOpacity: n('arrow-opacity'),
+      keeperCorner: n('keeper-corner'),
+      ball: { line: v('ball-line'), fill: v('ball-fill') },
+    };
+    return theme;
+  }
+
+  /** Switches to a theme from themes.css ('default' or a data-board-theme name) and redraws. */
+  function setTheme(name) {
+    if (!name || name === 'default') delete container.dataset.boardTheme;
+    else container.dataset.boardTheme = name;
+    readTheme();
+    drawScene();
+  }
+
+  // --- Drawing --------------------------------------------------------------
+
+  function stroke(color, width = theme.lineWidth) {
+    ctx.strokeStyle = color;
     ctx.lineWidth = width;
   }
 
-  const dot = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+  function dot(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
 
-  /** White pitch with ink lines: centre circle, penalty and goal areas, corner arcs. */
+  /** The field: background, touch lines, centre circle, penalty and goal areas, corner arcs. */
   function drawField() {
     const { left, right, top, bottom, cx, cy } = FIELD;
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = theme.boardBg;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = theme.fieldFill;
+    ctx.fillRect(left, top, right - left, bottom - top);
 
-    ink();
+    const line = theme.fieldLine;
+    stroke(line);
     ctx.strokeRect(left, top, right - left, bottom - top);
     ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, bottom); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, 60, 0, Math.PI * 2); ctx.stroke();
-    dot(cx, cy, 3.5);
+    dot(cx, cy, 3.5, line);
 
     for (const side of [-1, 1]) {
       const x = side < 0 ? left : right;
@@ -65,7 +98,7 @@
       ctx.strokeRect(side < 0 ? x : x - boxW, cy - boxH / 2, boxW, boxH);
       ctx.strokeRect(side < 0 ? x : x - smallW, cy - smallH / 2, smallW, smallH);
       const spotX = x - side * 80;
-      dot(spotX, cy, 3.5);
+      dot(spotX, cy, 3.5, line);
       const a = Math.acos(30 / 50);
       ctx.beginPath();
       if (side < 0) ctx.arc(spotX, cy, 50, -a, a);
@@ -80,57 +113,58 @@
     }
   }
 
-  /** A goal: an ink frame behind the end line with a light net. side is -1 (left) or 1 (right). */
+  /** A goal: a frame behind the end line with a grid net. side is -1 (left) or 1 (right). */
   function drawGoal(side) {
     const x = side < 0 ? FIELD.left - GOAL_DEPTH : FIELD.right;
     const y = FIELD.cy - GOAL_HALF;
-    ctx.strokeStyle = NET;
-    ctx.lineWidth = 1;
+    stroke(theme.goalNet, 1);
     for (let gy = y + 8; gy < y + GOAL_HALF * 2; gy += 8) {
       ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + GOAL_DEPTH, gy); ctx.stroke();
     }
     for (let gx = x + 7; gx < x + GOAL_DEPTH; gx += 7) {
       ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + GOAL_HALF * 2); ctx.stroke();
     }
-    ink();
+    stroke(theme.goalLine);
     ctx.strokeRect(x, y, GOAL_DEPTH, GOAL_HALF * 2);
   }
 
-  /** A player: a soft team-coloured circle (a rounded square for the keeper) with an arrow showing the attack direction. */
+  /** A player: a circle (a rounded square for the keeper) with an arrow showing the attack direction. */
   function drawPlayer(p) {
-    const t = TEAMS[p.team];
+    const { dir } = TEAMS[p.team];
+    const colors = theme[p.team];
     const r = PLAYER_R;
-    ctx.lineWidth = LINE;
-    ctx.strokeStyle = t.color;
-    ctx.fillStyle = t.soft;
+    stroke(colors.line);
+    ctx.fillStyle = colors.fill;
     ctx.beginPath();
-    if (p.keeper) ctx.roundRect(p.x - r, p.y - r, r * 2, r * 2, 5);
+    if (p.keeper) ctx.roundRect(p.x - r, p.y - r, r * 2, r * 2, theme.keeperCorner);
     else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = t.color;
+    ctx.globalAlpha = theme.arrowOpacity;
+    ctx.fillStyle = colors.line;
     ctx.beginPath();
-    ctx.moveTo(p.x + t.dir * 7, p.y);
-    ctx.lineTo(p.x - t.dir * 4, p.y - 6);
-    ctx.lineTo(p.x - t.dir * 4, p.y + 6);
+    ctx.moveTo(p.x + dir * 7, p.y);
+    ctx.lineTo(p.x - dir * 4, p.y - 6);
+    ctx.lineTo(p.x - dir * 4, p.y + 6);
     ctx.closePath();
     ctx.fill();
+    ctx.globalAlpha = 1;
   }
 
-  /** The ball: a soft grey circle with a darker grey outline and centre dot. */
+  /** The ball: a circle with a centre dot. */
   function drawBall(b) {
-    ctx.lineWidth = LINE;
-    ctx.strokeStyle = BALL.color;
-    ctx.fillStyle = BALL.soft;
+    stroke(theme.ball.line);
+    ctx.fillStyle = theme.ball.fill;
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = BALL.color;
-    dot(b.x, b.y, 2.5);
+    dot(b.x, b.y, 2.5, theme.ball.line);
   }
+
+  // --- Scene ----------------------------------------------------------------
 
   // Starting line-up: a keeper and four outfield players per team.
   function lineup(team) {
-    const dir = TEAMS[team].dir;
+    const { dir } = TEAMS[team];
     const own = dir > 0 ? FIELD.left : FIELD.right;
     const at = (dx, dy, keeper = false) => ({ team, keeper, x: own + dir * dx, y: FIELD.cy + dy });
     return [
@@ -141,7 +175,7 @@
   }
 
   const scene = {
-    players: [...lineup('blue'), ...lineup('red')],
+    players: [...lineup('home'), ...lineup('away')],
     ball: { x: FIELD.cx, y: FIELD.cy },
   };
 
@@ -157,10 +191,12 @@
     ctx.restore();
   }
 
-  drawScene();
+  // Start with the theme from ?theme=<name>, or the one set in the HTML.
+  setTheme(new URLSearchParams(location.search).get('theme') || container.dataset.boardTheme);
 
   window.FootballScene = {
     WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, TEAMS,
     ctx, scene, drawField, drawGoal, drawPlayer, drawBall, drawScene,
+    readTheme, setTheme,
   };
 })();
