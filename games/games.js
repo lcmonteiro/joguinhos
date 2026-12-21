@@ -7,4 +7,10 @@ window.GAMES = [
     emoji: '⭐',
     description: 'Move the basket and catch the falling stars. Avoid the rocks!',
   },
+  {
+    id: 'football',
+    title: 'Football',
+    emoji: '⚽',
+    description: 'A football field with players, ball and goals in simple shapes. No gameplay yet.',
+  },
 ];

@@ -1,0 +1,38 @@
+/*
+ * Football board themes.
+ *
+ * Every colour and line size the board uses comes from these variables, so the
+ * look can change here without touching game.js. The default theme is set on
+ * #game; another theme is picked with data-board-theme="<name>" on #game, or by
+ * opening the page with ?theme=<name>.
+ *
+ * To add a theme, add a block like this one below the default, with a new name,
+ * and set only the values that change; the rest keep their default value:
+ *
+ *   #game[data-board-theme="night"] {
+ *     --board-bg: #0f172a;
+ *     --field-fill: #111c33;
+ *   }
+ */
+
+/* Default: light and quiet field so the players and ball stand out. */
+#game {
+  --board-bg: #f4f3ef;          /* the whole canvas, including around the field */
+  --field-fill: #fbfaf7;        /* inside the touch lines */
+  --field-line: #c8ccd2;        /* touch lines, boxes, circle, spots, corner arcs */
+  --field-line-width: 1.5;      /* field lines, in board pixels */
+  --line-width: 2.5;            /* outlines of goals, players and ball */
+
+  --goal-line: #6b7280;         /* goal frame */
+  --goal-net: #dde0e4;          /* thin net lines */
+
+  --home-line: #1d4ed8;         /* home team (attacks down the screen) */
+  --home-fill: #8fb0f4;
+  --away-line: #c2361f;         /* away team (attacks up the screen) */
+  --away-fill: #f2a08f;
+  --arrow-opacity: 1;           /* arrow on each player showing its attack direction */
+  --keeper-corner: 5;           /* corner radius of the keeper's square */
+
+  --ball-line: #111827;
+  --ball-fill: #ffffff;
+}
