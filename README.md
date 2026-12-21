@@ -24,7 +24,6 @@ shared/
 games/
   games.js            Registry of games shown on the launcher
   _template/          Copy this to start a new game
-  star-catcher/       Sample game
   football/           Football field and pieces in simple shapes (no gameplay yet)
     themes.css        Colours and line sizes of the board; add new themes here
 ```
