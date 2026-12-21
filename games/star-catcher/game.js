@@ -9,6 +9,22 @@
   const HEIGHT = 640;
   const START_LIVES = 3;
 
+  // Colours for the site's light and dark mode (see shared/theme.js).
+  const PALETTES = {
+    dark: {
+      sky: '#0b0b1a', star: '#ffcc33', starEdge: null, rock: '#7a6a5a', basket: '#4fc3f7',
+      text: '#f2f2f7', muted: '#a0a0b8', title: '#ffcc33', danger: '#ff6b6b',
+      overlay: 'rgba(0, 0, 0, 0.6)',
+    },
+    light: {
+      sky: '#e6f0fa', star: '#ffc21a', starEdge: '#b07d00', rock: '#8a7563', basket: '#0277bd',
+      text: '#1c1c28', muted: '#5c5c70', title: '#9a6700', danger: '#c62828',
+      overlay: 'rgba(255, 255, 255, 0.7)',
+    },
+  };
+  // The game redraws every frame, so it picks up a mode change on its own.
+  const colors = () => PALETTES[window.Theme.get()] || PALETTES.dark;
+
   const { canvas, ctx } = createCanvas(document.getElementById('game'), WIDTH, HEIGHT);
   const keys = createKeyboard();
   const pointer = createPointer(canvas, WIDTH, HEIGHT);
@@ -92,11 +108,16 @@
       ctx.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
     }
     ctx.closePath();
-    ctx.fillStyle = '#ffcc33';
+    ctx.fillStyle = colors().star;
     ctx.fill();
+    if (colors().starEdge) {
+      ctx.strokeStyle = colors().starEdge;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   }
 
-  function drawText(text, y, size = 24, color = '#f2f2f7') {
+  function drawText(text, y, size = 24, color = colors().text) {
     ctx.fillStyle = color;
     ctx.font = `bold ${size}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
@@ -104,14 +125,15 @@
   }
 
   function draw() {
-    ctx.fillStyle = '#0b0b1a';
+    const c = colors();
+    ctx.fillStyle = c.sky;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     if (state === 'title') {
       drawStar(WIDTH / 2, HEIGHT / 2 - 90, 40);
-      drawText('Star Catcher', HEIGHT / 2, 40, '#ffcc33');
+      drawText('Star Catcher', HEIGHT / 2, 40, c.title);
       drawText('Press Space or tap to start', HEIGHT / 2 + 50, 20);
-      drawText(`Best: ${best}`, HEIGHT / 2 + 90, 18, '#a0a0b8');
+      drawText(`Best: ${best}`, HEIGHT / 2 + 90, 18, c.muted);
       return;
     }
 
@@ -119,29 +141,29 @@
       if (item.kind === 'star') {
         drawStar(item.x + item.w / 2, item.y + item.h / 2, item.w / 2);
       } else {
-        ctx.fillStyle = '#7a6a5a';
+        ctx.fillStyle = c.rock;
         ctx.beginPath();
         ctx.arc(item.x + item.w / 2, item.y + item.h / 2, item.w / 2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    ctx.fillStyle = '#4fc3f7';
+    ctx.fillStyle = c.basket;
     ctx.fillRect(basket.x, basket.y, basket.w, basket.h);
 
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#f2f2f7';
+    ctx.fillStyle = c.text;
     ctx.font = 'bold 20px system-ui, sans-serif';
     ctx.fillText(`Score: ${score}`, 16, 32);
     ctx.textAlign = 'right';
     ctx.fillText('❤'.repeat(lives), WIDTH - 16, 32);
 
     if (state === 'over') {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.fillStyle = c.overlay;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      drawText('Game Over', HEIGHT / 2 - 20, 40, '#ff6b6b');
+      drawText('Game Over', HEIGHT / 2 - 20, 40, c.danger);
       drawText(`Score: ${score}   Best: ${best}`, HEIGHT / 2 + 25, 20);
-      drawText('Press Space or tap to play again', HEIGHT / 2 + 65, 18, '#a0a0b8');
+      drawText('Press Space or tap to play again', HEIGHT / 2 + 65, 18, c.muted);
     }
   }
 
