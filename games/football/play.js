@@ -14,8 +14,14 @@
   const players = scene.players;
   const ball = scene.ball;
 
-  const USER = 'home';
-  const CPU = 'away';
+  // The team you control: blue ('home') alone or as the host of an online match,
+  // red ('away') as the guest of one. `other` is the team across from you.
+  let USER = 'home';
+  let CPU = 'away';
+  let online = null;             // null when playing the computer, else { role, send }
+  let locked = false;            // online: you pressed Go and wait for the other player
+  let hostReady = false;         // online host: the host pressed Go
+  let guestPlan = null;          // online host: the plans the guest sent
 
   const MAX_MOVE = 150;          // how far a player can go in one turn
   const MAX_KICK = 300;          // how far the ball can go in one turn
@@ -47,7 +53,7 @@
   function playerOk(p, x, y) {
     if (x < FIELD.left + R || x > FIELD.right - R || y < FIELD.top + R || y > FIELD.bottom - R) return false;
     if (p.keeper) {
-      const inX = p.team === USER ? x <= FIELD.left + BOX - R : x >= FIELD.right - BOX + R;
+      const inX = p.team === 'home' ? x <= FIELD.left + BOX - R : x >= FIELD.right - BOX + R;
       if (!inX || Math.abs(y - FIELD.cy) > BOX - R) return false;
     }
     return true;
@@ -225,8 +231,8 @@
   /** 'home' or 'away' when the ball is in a goal. */
   function goalScoredBy() {
     if (Math.abs(ball.y - FIELD.cy) > GOAL_HALF) return null;
-    if (ball.x > FIELD.right + B) return USER;
-    if (ball.x < FIELD.left - B) return CPU;
+    if (ball.x > FIELD.right + B) return 'home';
+    if (ball.x < FIELD.left - B) return 'away';
     return null;
   }
 
@@ -236,6 +242,7 @@
     turn += 1;
     phase = 'plan';
     updateControls();
+    sendState();
   }
 
   function kickoff(team) {
@@ -255,19 +262,23 @@
     updateControls();
     const side = bar.querySelector(`.team.${team}`);
     side.classList.add('scored');
+    sendState(team);
     setTimeout(() => {
-      kickoff(team === USER ? CPU : USER);
+      kickoff(team === 'home' ? 'away' : 'home');
       phase = 'plan';
       turn += 1;
       side.classList.remove('scored');
       updateControls();
       S.drawScene();
+      sendState();
     }, GOAL_PAUSE);
   }
 
   /** Steps the turn by dt and redraws. Returns true when the turn is over. */
   function step(dt) {
     const over = advance(dt);
+    // The online guest only shows the turn; the host decides the result and sends it.
+    if (online?.role === 'guest') { S.drawScene(); return over; }
     const scorer = goalScoredBy();
     if (scorer) { goal(scorer); S.drawScene(); return true; }
     if (over) finishTurn();
@@ -278,22 +289,145 @@
   /** Starts the turn: the computer plans its moves, then everything starts playing out. */
   function begin() {
     if (phase !== 'plan') return false;
-    planCpu();
+    if (!online) planCpu();
     startRun();
     return true;
   }
 
-  function go() {
-    if (!begin()) return false;
+  /** Plays the started turn with animation. */
+  function animate() {
     let last = performance.now();
     function frame(now) {
-      if (phase !== 'run') return;
+      if (phase !== 'run' || !run) return;
       const over = step(Math.min((now - last) / 1000, 0.05));
       last = now;
       if (!over) requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
+  }
+
+  function go() {
+    if (phase !== 'plan' || locked) return false;
+    if (online) {
+      // Online both players plan, press Go, and the turn starts when both have.
+      locked = true;
+      if (online.role === 'guest') online.send({ t: 'ready', plans: packPlans() });
+      else { hostReady = true; startOnlineTurn(); }
+      updateControls();
+      S.drawScene();
+      return true;
+    }
+    if (!begin()) return false;
+    animate();
     return true;
+  }
+
+  // --- Playing online -------------------------------------------------------
+  // The host is in charge: it plays the turn and sends the result. The guest sends
+  // its plans when it presses Go, plays the same turn for the animation, and then
+  // takes the host's result as the truth.
+
+  const packPlans = () => ({
+    p: [...plans].map(([p, plan]) => [players.indexOf(p), plan.x, plan.y, plan.blocked]),
+    b: ballPlan,
+  });
+
+  function unpackPlans(data) {
+    for (const [i, x, y, blocked] of data.p) plans.set(players[i], { x, y, blocked });
+    if (data.b) ballPlan = data.b;
+  }
+
+  /** Host: when both players have pressed Go, play the turn and tell the guest. */
+  function startOnlineTurn() {
+    if (!hostReady || !guestPlan || phase !== 'plan') return;
+    unpackPlans(guestPlan);
+    online.send({ t: 'run', plans: packPlans() });
+    guestPlan = null;
+    hostReady = false;
+    locked = false;
+    startRun();
+    animate();
+  }
+
+  /** What the guest needs to show the same match: where everything is, the score and the turn. */
+  function sendState(scorer = null) {
+    if (online?.role !== 'host') return;
+    online.send({
+      t: 'state',
+      pos: players.map((p) => [p.x, p.y]),
+      ball: [ball.x, ball.y],
+      score, turn, phase, scorer,
+    });
+  }
+
+  function showScorer(team) {
+    for (const t of ['home', 'away']) bar.querySelector(`.team.${t}`).classList.toggle('scored', t === team);
+  }
+
+  /** A message from the other player. */
+  function receive(msg) {
+    if (!online || !msg) return;
+    if (msg.t === 'ready' && online.role === 'host') {
+      guestPlan = msg.plans;
+      startOnlineTurn();
+    } else if (msg.t === 'run' && online.role === 'guest') {
+      plans.clear();
+      ballPlan = null;
+      unpackPlans(msg.plans);
+      locked = false;
+      startRun();
+      animate();
+    } else if (msg.t === 'state' && online.role === 'guest') {
+      msg.pos.forEach(([x, y], i) => { players[i].x = x; players[i].y = y; });
+      ball.x = msg.ball[0]; ball.y = msg.ball[1];
+      score.home = msg.score.home; score.away = msg.score.away;
+      turn = msg.turn;
+      phase = msg.phase;
+      run = null;
+      if (phase !== 'goal') { plans.clear(); ballPlan = null; locked = false; selected = null; }
+      showScorer(msg.scorer);
+      updateControls();
+      S.drawScene();
+    }
+  }
+
+  /** Starts an online match as 'host' (blue) or 'guest' (red); send(msg) delivers a message to the other player. */
+  function startOnline(role, send) {
+    reset();
+    online = { role, send };
+    USER = role === 'host' ? 'home' : 'away';
+    CPU = role === 'host' ? 'away' : 'home';
+    bar.classList.add('online');
+    updateControls();
+    S.drawScene();
+    sendState();
+  }
+
+  /** Back to playing the computer, with a fresh match. */
+  function stopOnline() {
+    online = null;
+    USER = 'home';
+    CPU = 'away';
+    bar.classList.remove('online');
+    reset();
+    updateControls();
+    S.drawScene();
+  }
+
+  /** A fresh match: nothing planned, 0-0, kick-off for blue. */
+  function reset() {
+    plans.clear();
+    ballPlan = null;
+    selected = null;
+    run = null;
+    locked = false;
+    hostReady = false;
+    guestPlan = null;
+    score.home = 0; score.away = 0;
+    turn = 1;
+    phase = 'plan';
+    showScorer(null);
+    kickoff('home');
   }
 
   /** Plays the whole turn at once, without animation. For tests. */
@@ -311,9 +445,9 @@
   bar.innerHTML = `
     <div class="scoreboard" role="status" aria-live="polite">
       <div class="teams">
-        <span class="team home" title="You (blue)"><i class="has-ball-dot" aria-hidden="true"></i><b class="n">0</b></span>
+        <span class="team home" title="Blue"><i class="has-ball-dot" aria-hidden="true"></i><b class="n">0</b></span>
         <span class="sep" aria-hidden="true">–</span>
-        <span class="team away" title="Computer (red)"><b class="n">0</b><i class="has-ball-dot" aria-hidden="true"></i></span>
+        <span class="team away" title="Red"><b class="n">0</b><i class="has-ball-dot" aria-hidden="true"></i></span>
       </div>
       <span class="turn">Turn 1</span>
     </div>
@@ -339,16 +473,18 @@
       side.querySelector('.n').textContent = score[team];
       side.classList.toggle('has-ball', owner === team);
     }
-    bar.querySelector('.turn').textContent = `Turn ${turn}`;
+    bar.querySelector('.turn').textContent = online
+      ? `Turn ${turn} · you are ${USER === 'home' ? 'blue' : 'red'}`
+      : `Turn ${turn}`;
 
     const planning = phase === 'plan';
-    goButton.disabled = !planning;
-    goButton.classList.toggle('ready', planning && moves > 0);
+    goButton.disabled = !planning || locked;
+    goButton.classList.toggle('ready', planning && !locked && moves > 0);
     goButton.classList.toggle('running', phase === 'run');
     goButton.classList.toggle('goal', phase === 'goal');
-    goButton.querySelector('.label').textContent = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : 'Go';
+    goButton.querySelector('.label').textContent = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : locked ? 'Waiting…' : 'Go';
     const badge = goButton.querySelector('.badge');
-    badge.hidden = !(planning && moves > 0);
+    badge.hidden = !(planning && !locked && moves > 0);
     badge.textContent = moves;
     goButton.setAttribute('aria-label', planning
       ? (moves ? `Play ${moves} planned move${moves === 1 ? '' : 's'}` : 'Play the turn with no planned moves')
@@ -391,7 +527,7 @@
   let drag = null;
 
   S.canvas.addEventListener('pointerdown', (e) => {
-    if (phase !== 'plan') return;
+    if (phase !== 'plan' || locked) return;
     const pt = S.toPitch(e.clientX, e.clientY);
     const hit = pick(pt);
     if (hit) {
@@ -408,7 +544,7 @@
   });
 
   S.canvas.addEventListener('pointermove', (e) => {
-    if (!drag || phase !== 'plan') return;
+    if (!drag || phase !== 'plan' || locked) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved) {
       setTarget(drag.hit, S.toPitch(e.clientX, e.clientY));
@@ -500,7 +636,8 @@
 
   // The planning and turn functions, for tests and for building on.
   window.FootballPlay = {
-    go, playInstant, step, pick, holder,
+    go, playInstant, step, pick, holder, startOnline, stopOnline, receive,
+    get online() { return online; },
     setPlayerPlan, setBallPlan, limitPlayer, limitBall, planCpu,
     select(sel) { selected = sel; S.drawScene(); },
     get state() { return { phase, selected, score, plans, ballPlan }; },

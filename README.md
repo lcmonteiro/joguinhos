@@ -25,7 +25,7 @@ shared/
 games/
   games.js            Registry of games shown on the launcher
   _template/          Copy this to start a new game
-  football/           Turn-based football on a board of simple shapes
+  football/           Turn-based football on a board of simple shapes (vs the computer, or online with a friend)
     game.js           The board: field, goals, players and ball
     play.js           The turns: planning, the computer's moves, playing them out, goals
     themes.css        Colours and line sizes of the board; add new themes here
@@ -58,3 +58,7 @@ Nobody can go through another player, and neither can the ball. A route that is 
 All colours and line sizes of the football board live in `games/football/themes.css` as CSS variables. To add a theme, add a block there named with `#game[data-board-theme="<name>"]` and change the values. Open the page with `?theme=<name>` to see it, or set `data-board-theme="<name>"` on `#game`. From code, `FootballScene.setTheme('<name>')` switches and redraws.
 
 The board's colours for the site's dark mode are in the last block of `themes.css`. A named board theme still wins over them.
+
+## Online play (football)
+
+`games/football/online.js` connects two phones over WebRTC with [PeerJS](https://peerjs.com) (vendored in `shared/vendor/`, MIT). The host taps **Play online → Host a match** and shares the link or 5-character code; the guest opens it and plays red. PeerJS's free public broker is used only for the first handshake; moves then go phone to phone. The host runs the match and sends the result after each turn. On strict mobile networks a direct connection can fail; that would need a TURN relay.
