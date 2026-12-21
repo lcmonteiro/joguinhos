@@ -61,6 +61,23 @@ The board's colours for the site's dark mode are in the last block of `themes.cs
 
 A player on the ball who moves dribbles it in small touches; between touches an opponent close to the ball can take it. A planned pass or shot replaces the dribble.
 
+## Football code
+
+Plain scripts loaded in this order from `games/football/index.html`; they share `window.Football`.
+
+| File | What it does |
+|---|---|
+| `game.js` | Draws the pitch, players and ball |
+| `rules.js` | Match state, move and kick limits, possession, plans, kick-off |
+| `dribble.js` | Dribbling in touches and stealing |
+| `turn.js` | Plays a turn out in fixed steps and spots goals (passes and shots move here) |
+| `bot.js` | The computer opponent |
+| `controls.js` | Scoreboard and Go button |
+| `input.js` | Planning by touch and drawing the plans |
+| `sync.js` | Online match messages |
+| `play.js` | The flow: Go, turn, goal, restart |
+| `online.js` | PeerJS connection and the online dialog |
+
 ## Online play (football)
 
 `games/football/online.js` connects two phones over WebRTC with [PeerJS](https://peerjs.com) (vendored in `shared/vendor/`, MIT). The host taps **Play online → Host a match** and shares the link or 5-character code; the guest opens it and plays red. PeerJS's free public broker is used only for the first handshake; moves then go phone to phone. The host runs the match and sends the result after each turn. On strict mobile networks a direct connection can fail; that would need a TURN relay.

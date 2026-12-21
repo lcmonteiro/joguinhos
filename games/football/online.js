@@ -5,7 +5,7 @@
   // link (or types the code), connects straight to the host and plays the red team.
   // PeerJS's free broker is only used so the two phones can find each other; after
   // that the moves go directly between them. play.js holds the match itself
-  // (FootballPlay.startOnline / receive / stopOnline); this file is the connection
+  // (used here as FootballPlay.startOnline / receive / stopOnline); this file is the connection
   // and the dialog.
   const PEER_SCRIPT = '../../shared/vendor/peerjs.min.js';
   const PREFIX = 'joguinhos-football-';
