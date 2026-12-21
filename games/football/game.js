@@ -19,16 +19,18 @@
   const BALL_R = 7;
 
   // One visual style for every element: flat fills, no shadows, and the same
-  // ink colour and line weight for every outline.
+  // line weight for every outline.
   const INK = '#1f2328';
   const LINE = 2.5;
   const NET = '#d0d4d9';
 
   // Blue attacks to the right (+1), red attacks to the left (-1).
+  // Each object is outlined in its own colour and filled with a soft tint of it.
   const TEAMS = {
-    blue: { dir: 1, color: '#3d7be0' },
-    red: { dir: -1, color: '#e5533d' },
+    blue: { dir: 1, color: '#3d7be0', soft: '#d6e4fa' },
+    red: { dir: -1, color: '#e5533d', soft: '#fadbd5' },
   };
+  const BALL = { color: '#4a5058', soft: '#eceef1' };
 
   const { ctx } = createCanvas(document.getElementById('game'), HEIGHT, WIDTH);
   ctx.lineCap = 'round';
@@ -94,19 +96,20 @@
     ctx.strokeRect(x, y, GOAL_DEPTH, GOAL_HALF * 2);
   }
 
-  /** A player: a team-coloured circle (a rounded square for the keeper) with a white arrow showing the attack direction. */
+  /** A player: a soft team-coloured circle (a rounded square for the keeper) with an arrow showing the attack direction. */
   function drawPlayer(p) {
     const t = TEAMS[p.team];
     const r = PLAYER_R;
-    ink();
-    ctx.fillStyle = t.color;
+    ctx.lineWidth = LINE;
+    ctx.strokeStyle = t.color;
+    ctx.fillStyle = t.soft;
     ctx.beginPath();
     if (p.keeper) ctx.roundRect(p.x - r, p.y - r, r * 2, r * 2, 5);
     else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = t.color;
     ctx.beginPath();
     ctx.moveTo(p.x + t.dir * 7, p.y);
     ctx.lineTo(p.x - t.dir * 4, p.y - 6);
@@ -115,12 +118,13 @@
     ctx.fill();
   }
 
-  /** The ball: a white circle with an ink outline and centre dot. */
+  /** The ball: a soft grey circle with a darker grey outline and centre dot. */
   function drawBall(b) {
-    ink();
-    ctx.fillStyle = '#fff';
+    ctx.lineWidth = LINE;
+    ctx.strokeStyle = BALL.color;
+    ctx.fillStyle = BALL.soft;
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = INK;
+    ctx.fillStyle = BALL.color;
     dot(b.x, b.y, 2.5);
   }
 
