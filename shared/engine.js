@@ -105,8 +105,13 @@
   function storage(gameId) {
     const key = (name) => `joguinhos:${gameId}:${name}`;
     return {
-      get: (name, fallback = 0) => Number(localStorage.getItem(key(name)) ?? fallback),
-      set: (name, value) => localStorage.setItem(key(name), String(value)),
+      // localStorage can be missing or throw (private mode, sandboxed frames): fall back quietly.
+      get: (name, fallback = 0) => {
+        try { return Number(localStorage.getItem(key(name)) ?? fallback); } catch { return fallback; }
+      },
+      set: (name, value) => {
+        try { localStorage.setItem(key(name), String(value)); } catch { /* not saved */ }
+      },
     };
   }
 
