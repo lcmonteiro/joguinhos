@@ -1,8 +1,106 @@
-/* Page layout for the football board: make the field as large as the screen allows,
-   keeping its 520 x 800 shape. Colours live in themes.css. */
+/* Page layout for the football board: make the board as large as the screen allows,
+   keeping its 520 x 800 shape, with the score and Go button under it.
+   Colours live in themes.css. */
 .game-page { padding: 0.5rem; gap: 0.5rem; }
+.game-page #game {
+  --board-w: min(100vw - 1rem, (100dvh - 9rem) * 0.65);
+  width: var(--board-w);
+}
 .game-page #game canvas {
-  width: min(100%, calc((100dvh - 3rem) * 0.65)) !important;
+  width: 100% !important;
   border-radius: 0;
   background: var(--board-bg);
+}
+
+.board-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+/* Scoreboard: the score, a dot by whoever has the ball, and the turn */
+.scoreboard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 6.5rem;
+  padding: 0.35rem 1rem 0.4rem;
+  border-radius: 1rem;
+  background: var(--score-bg);
+  color: var(--score-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+.scoreboard .teams { display: flex; align-items: center; gap: 0.6rem; }
+.scoreboard .team { display: flex; align-items: center; gap: 0.35rem; }
+.scoreboard .team.home { color: var(--home-line); }
+.scoreboard .team.away { color: var(--away-line); }
+.scoreboard .n { font: 800 1.7rem/1 system-ui, sans-serif; min-width: 1ch; text-align: center; font-variant-numeric: tabular-nums; }
+.scoreboard .sep { font: 700 1.2rem/1 system-ui, sans-serif; color: var(--score-muted); }
+.scoreboard .turn { font: 600 0.7rem/1 system-ui, sans-serif; letter-spacing: 0.04em; color: var(--score-muted); }
+.has-ball-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.3;
+}
+.team.has-ball .has-ball-dot { background: currentColor; opacity: 1; }
+
+/* Go button: how many moves are planned, progress while they play, and Goal! */
+.go {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 8.5rem;
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--go-bg);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.35));
+  background-repeat: no-repeat;
+  background-size: calc(var(--progress, 0) * 100%) 100%;
+  color: var(--go-text);
+  font: 800 1.1rem/1 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.2s;
+}
+.go .icon { font-size: 0.9rem; }
+.go .badge {
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--go-text);
+  color: var(--go-bg);
+  font: 800 0.85rem/1.5rem system-ui, sans-serif;
+  text-align: center;
+}
+.go .badge[hidden] { display: none; }
+.go:hover:not(:disabled) { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); }
+.go:active:not(:disabled) { transform: scale(0.97); }
+.go:disabled { cursor: default; }
+.go.running { opacity: 0.85; }
+.go.goal { opacity: 1; }
+.go:focus-visible { outline: 3px solid var(--select-line); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .go.ready { animation: go-ready 1.6s ease-out infinite; }
+  .scoreboard .team.scored .n { animation: score-pop 0.8s ease-out; }
+}
+@keyframes go-ready {
+  0% { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25), 0 0 0 0 var(--go-glow); }
+  70%, 100% { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25), 0 0 0 0.8rem rgba(0, 0, 0, 0); }
+}
+@keyframes score-pop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.7); }
+  100% { transform: scale(1); }
 }
