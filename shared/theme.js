@@ -25,6 +25,9 @@
     }
   }
 
+  /** The saved choice, or the system setting when none was picked. */
+  const preferred = () => saved() || (system.matches ? 'dark' : 'light');
+
   const get = () => root.dataset.theme;
 
   function apply(mode) {
@@ -57,15 +60,15 @@
     }
   }
 
-  apply(saved() || (system.matches ? 'dark' : 'light'));
+  apply(preferred());
 
   // Another page of the site changed the mode.
   window.addEventListener('storage', (e) => {
-    if (e.key === KEY) apply(saved() || (system.matches ? 'dark' : 'light'));
+    if (e.key === KEY) apply(preferred());
   });
   // The system setting changed and no mode was picked here.
   system.addEventListener('change', () => {
-    if (!saved()) apply(system.matches ? 'dark' : 'light');
+    if (!saved()) apply(preferred());
   });
   // Coming back with the browser's back button can show an old copy of the page.
   window.addEventListener('pageshow', () => {
