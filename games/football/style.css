@@ -104,3 +104,42 @@
   30% { transform: scale(1.7); }
   100% { transform: scale(1); }
 }
+
+/* Online play: the button in the top bar, the dialog and the waiting state */
+.online-open {
+  margin-left: auto;
+  margin-right: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--score-muted);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 600 0.85rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.online-open.live { border-color: var(--home-line); color: var(--home-line); }
+.online-dialog {
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--score-bg);
+  color: var(--score-text);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  font-family: system-ui, sans-serif;
+}
+.online-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+.online-dialog h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
+.online-dialog .close-row { position: absolute; top: 0.6rem; right: 0.6rem; margin: 0; }
+.online-dialog .close-row button { border: 0; background: none; color: inherit; font-size: 1.1rem; cursor: pointer; padding: 0.4rem; }
+.online-dialog .status { min-height: 1.3em; margin: 0 0 0.75rem; color: var(--score-muted); font-size: 0.9rem; }
+.online-dialog .view { display: flex; flex-direction: column; gap: 0.75rem; }
+.online-dialog .view[hidden], .online-dialog .leave[hidden] { display: none; }
+.online-dialog button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--score-muted); border-radius: 0.75rem; background: transparent; color: inherit; font: 700 1rem/1 system-ui, sans-serif; cursor: pointer; }
+.online-dialog button.primary { border-color: transparent; background: var(--go-bg); color: var(--go-text); }
+.online-dialog .or, .online-dialog .hint { margin: 0; text-align: center; color: var(--score-muted); font-size: 0.85rem; }
+.online-dialog .join-form, .online-dialog .row { display: flex; gap: 0.5rem; }
+.online-dialog .row button { flex: 1; }
+.online-dialog .code-input { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--score-muted); border-radius: 0.75rem; background: transparent; color: inherit; font: 700 1.2rem/1 ui-monospace, monospace; letter-spacing: 0.25em; text-align: center; }
+.online-dialog .code { text-align: center; font: 800 2.4rem/1.2 ui-monospace, monospace; letter-spacing: 0.3em; padding-left: 0.3em; }
+.online-dialog .leave { margin-top: 0.75rem; width: 100%; }
