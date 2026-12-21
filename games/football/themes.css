@@ -30,6 +30,9 @@
   --home-fill: #8fb0f4;
   --away-line: #c2361f;         /* away team (attacks up the screen) */
   --away-fill: #f2a08f;
+  --home-number: #0b2a8a;       /* shirt numbers 1 to 5 */
+  --away-number: #7f1d12;
+  --number-size: 14;
   --arrow-opacity: 1;           /* arrow on each player showing its attack direction */
   --keeper-corner: 5;           /* corner radius of the keeper's square */
 
@@ -67,6 +70,8 @@
   --home-fill: #1f3c7d;
   --away-line: #ff8a6e;
   --away-fill: #7d3022;
+  --home-number: #f3f4f6;
+  --away-number: #f3f4f6;
 
   --ball-line: #f3f4f6;
   --ball-fill: #4b5563;

@@ -429,13 +429,15 @@
 
   // --- Drawing the plans ----------------------------------------------------
 
-  function ghost(ctx, x, y, r, color, fill) {
+  function ghost(ctx, x, y, r, color, fill, number) {
     ctx.globalAlpha = S.theme().planOpacity * 0.5;
     ctx.fillStyle = fill;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = S.theme().planOpacity;
     ctx.strokeStyle = color;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    // The player's number on his planned spot, so you can tell whose it is.
+    if (number !== undefined) S.drawNumber(number, x, y, color);
   }
 
   function path(ctx, a, b, color) {
@@ -469,7 +471,7 @@
     for (const [p, plan] of plans) {
       const color = plan.blocked ? th.blockedLine : th[p.team].line;
       path(ctx, p, plan, color);
-      ghost(ctx, plan.x, plan.y, R, color, th[p.team].fill);
+      ghost(ctx, plan.x, plan.y, R, color, th[p.team].fill, p.number);
     }
     if (ballPlan) {
       const color = ballPlan.blocked ? th.blockedLine : th.ball.line;
