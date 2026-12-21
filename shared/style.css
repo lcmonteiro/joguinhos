@@ -1,0 +1,66 @@
+:root {
+  --bg: #14141f;
+  --panel: #1f1f2e;
+  --text: #f2f2f7;
+  --muted: #a0a0b8;
+  --accent: #ffcc33;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--accent); }
+
+/* Launcher */
+.launcher header { text-align: center; padding: 3rem 1rem 1.5rem; }
+.launcher h1 { margin: 0; font-size: 2.5rem; color: var(--accent); }
+.launcher header p { color: var(--muted); }
+
+.game-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.game-card {
+  display: block;
+  padding: 1.25rem;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.15s, outline-color 0.15s;
+  outline: 2px solid transparent;
+}
+.game-card:hover, .game-card:focus-visible { transform: translateY(-3px); outline-color: var(--accent); }
+.game-card h2 { margin: 0.5rem 0 0.25rem; font-size: 1.2rem; }
+.game-card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.game-emoji { font-size: 2rem; }
+
+/* Game pages */
+.game-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+.game-page nav { width: 100%; max-width: 800px; }
+.game-page canvas {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #000;
+  touch-action: none;
+}
+.game-page .hint { color: var(--muted); font-size: 0.9rem; margin: 0; }

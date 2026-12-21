@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Joguinhos</title>
+  <link rel="stylesheet" href="shared/style.css">
+</head>
+<body class="launcher">
+  <header>
+    <h1>Joguinhos</h1>
+    <p>Small games made with JavaScript and HTML.</p>
+  </header>
+  <main id="game-list" class="game-list"></main>
+  <script src="games/games.js"></script>
+  <script>
+    const list = document.getElementById('game-list');
+    for (const game of window.GAMES) {
+      const card = document.createElement('a');
+      card.className = 'game-card';
+      card.href = `games/${game.id}/index.html`;
+      card.innerHTML = `<span class="game-emoji">${game.emoji}</span>
+        <h2>${game.title}</h2>
+        <p>${game.description}</p>`;
+      list.appendChild(card);
+    }
+  </script>
+</body>
+</html>
