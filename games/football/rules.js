@@ -79,10 +79,12 @@
 
   /**
    * Limits a wish "the ball goes to (tx, ty)": at most MAX_KICK away, inside the
-   * pitch (or the goal) and stopping when it meets a player.
+   * pitch (or the goal) and stopping when it meets a player. The player on the ball
+   * does not block it: he can play it in any direction, behind him too.
    */
   function limitBall(tx, ty) {
-    const end = sweep(ball, tx, ty, { obstacles: players, maxDistance: MAX_KICK, inside: ballOk });
+    const passer = holder();
+    const end = sweep(ball, tx, ty, { obstacles: players.filter((p) => p !== passer), maxDistance: MAX_KICK, inside: ballOk });
     if (end.moved < 3) return null;
     return { x: end.x, y: end.y, blocked: !!end.hit };
   }

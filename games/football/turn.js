@@ -21,7 +21,7 @@
       clock: 0,
       dribble: null,
       moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y, stopped: false })),
-      ball: ballPlan && { sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
+      ball: ballPlan && { passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
     };
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
@@ -50,8 +50,8 @@
     if (b && !b.stopped) {
       const x = lerp(b.sx, b.tx, s);
       const y = lerp(b.sy, b.ty, s);
-      // The ball stops when it meets a player.
-      if (firstHit(ball, x, y, players)) b.stopped = true;
+      // The ball stops when it meets a player, other than the one who played it.
+      if (firstHit(ball, x, y, players.filter((p) => p !== b.passer))) b.stopped = true;
       else { ball.x = x; ball.y = y; }
     }
 
