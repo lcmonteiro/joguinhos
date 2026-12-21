@@ -27,7 +27,7 @@ games/
   _template/          Copy this to start a new game
   football/           Turn-based football on a board of simple shapes (vs the computer, or online with a friend)
     game.js           The board: field, goals, players and ball
-    play.js           The turns: planning, the computer's moves, playing them out, goals
+    play.js           The turns (the other .js files are listed under "Football code")
     themes.css        Colours and line sizes of the board; add new themes here
 ```
 
@@ -58,6 +58,25 @@ Nobody can go through another player, and neither can the ball. A route that is 
 All colours and line sizes of the football board live in `games/football/themes.css` as CSS variables. To add a theme, add a block there named with `#game[data-board-theme="<name>"]` and change the values. Open the page with `?theme=<name>` to see it, or set `data-board-theme="<name>"` on `#game`. From code, `FootballScene.setTheme('<name>')` switches and redraws.
 
 The board's colours for the site's dark mode are in the last block of `themes.css`. A named board theme still wins over them.
+
+A player on the ball who moves dribbles it in small touches; between touches an opponent close to the ball can take it. A planned pass or shot replaces the dribble.
+
+## Football code
+
+Plain scripts loaded in this order from `games/football/index.html`; they share `window.Football`.
+
+| File | What it does |
+|---|---|
+| `game.js` | Draws the pitch, players and ball |
+| `rules.js` | Match state, move and kick limits, possession, plans, kick-off |
+| `dribble.js` | Dribbling in touches and stealing |
+| `turn.js` | Plays a turn out in fixed steps and spots goals (passes and shots move here) |
+| `bot.js` | The computer opponent |
+| `controls.js` | Scoreboard and Go button |
+| `input.js` | Planning by touch and drawing the plans |
+| `sync.js` | Online match messages |
+| `play.js` | The flow: Go, turn, goal, restart |
+| `online.js` | PeerJS connection and the online dialog |
 
 ## Online play (football)
 

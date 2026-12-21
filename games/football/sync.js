@@ -1,0 +1,127 @@
+(function () {
+  // Keeping two phones on the same match. The host is in charge: it plays the turn
+  // and sends the result. The guest sends its plans when it presses Go, plays the
+  // same turn for the animation, and then takes the host's result as the truth.
+  // The connection itself is in online.js; this file only knows the messages.
+  const F = window.Football;
+  const S = window.FootballScene;
+  const { players, ball } = S.scene;
+  const match = F.match;
+
+  let hostReady = false;         // host: the host pressed Go
+  let guestPlan = null;          // host: the plans the guest sent
+  let hostHold = false;          // guest: the host pressed Go and waits for us
+
+  /** Whether the other player has already pressed Go. */
+  const friendReady = () => (match.online?.role === 'host' ? !!guestPlan : hostHold);
+
+  const packPlans = () => ({
+    p: [...F.match.plans].map(([p, plan]) => [players.indexOf(p), plan.x, plan.y, plan.blocked]),
+    b: F.match.ballPlan,
+  });
+
+  function unpackPlans(data) {
+    for (const [i, x, y, blocked] of data.p) F.match.plans.set(players[i], { x, y, blocked });
+    if (data.b) F.match.ballPlan = data.b;
+  }
+
+  /** This player pressed Go: tell the other one, and wait for them. */
+  function ready() {
+    match.locked = true;
+    if (match.online.role === 'guest') match.online.send({ t: 'ready', plans: packPlans() });
+    else { hostReady = true; match.online.send({ t: 'hold' }); startTurn(); }
+    F.controls.update();
+    S.drawScene();
+  }
+
+  /** Host: when both players have pressed Go, play the turn and tell the guest. */
+  function startTurn() {
+    if (!hostReady || !guestPlan || match.phase !== 'plan') return;
+    unpackPlans(guestPlan);
+    match.online.send({ t: 'run', plans: packPlans() });
+    guestPlan = null;
+    hostReady = false;
+    match.locked = false;
+    F.flow.startRun();
+    F.flow.animate();
+  }
+
+  /** What the guest needs to show the same match: where everything is, the score and the turn. */
+  function sendState(scorer = null) {
+    if (match.online?.role !== 'host') return;
+    const { score, turn, phase } = match;
+    match.online.send({
+      t: 'state',
+      pos: players.map((p) => [p.x, p.y]),
+      ball: [ball.x, ball.y],
+      score, turn, phase, scorer,
+    });
+  }
+
+  /** Guest: take the host's result. */
+  function applyState(msg) {
+    msg.pos.forEach(([x, y], i) => { players[i].x = x; players[i].y = y; });
+    ball.x = msg.ball[0]; ball.y = msg.ball[1];
+    match.score.home = msg.score.home; match.score.away = msg.score.away;
+    match.turn = msg.turn;
+    match.phase = msg.phase;
+    match.run = null;
+    if (msg.phase !== 'goal') { F.clearPlans(); match.locked = false; hostHold = false; match.selected = null; }
+    F.controls.showScorer(msg.scorer);
+    F.controls.update();
+    S.drawScene();
+  }
+
+  /** A message from the other player. */
+  function receive(msg) {
+    if (!match.online || !msg) return;
+    const { role } = match.online;
+    if (msg.t === 'ready' && role === 'host') {
+      guestPlan = msg.plans;
+      startTurn();
+      F.controls.update();
+    } else if (msg.t === 'hold' && role === 'guest') {
+      hostHold = true;
+      F.controls.update();
+    } else if (msg.t === 'run' && role === 'guest') {
+      F.clearPlans();
+      unpackPlans(msg.plans);
+      match.locked = false;
+      hostHold = false;
+      F.flow.startRun();
+      F.flow.animate();
+    } else if (msg.t === 'state' && role === 'guest') {
+      applyState(msg);
+    }
+  }
+
+  /** Forgets who pressed Go. */
+  function reset() {
+    hostReady = false;
+    guestPlan = null;
+    hostHold = false;
+  }
+
+  /** Starts an online match as 'host' (blue) or 'guest' (red); send(msg) delivers a message to the other player. */
+  function start(role, send) {
+    F.flow.reset();
+    match.online = { role, send };
+    match.me = role === 'host' ? 'home' : 'away';
+    F.controls.setOnline(true);
+    F.controls.update();
+    S.drawScene();
+    sendState();
+  }
+
+  /** Back to playing the computer, with a fresh match. */
+  function stop() {
+    match.online = null;
+    match.me = 'home';
+    F.controls.setOnline(false);
+    F.flow.reset();
+    F.controls.update();
+    S.drawScene();
+  }
+
+  F.sync = { start, stop, receive, ready, sendState, friendReady, reset };
+})();
