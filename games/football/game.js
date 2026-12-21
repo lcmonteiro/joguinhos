@@ -4,8 +4,10 @@
   // window.FootballScene so a game can reuse them later.
   const { createCanvas } = window.Engine;
 
-  const WIDTH = 800;
-  const HEIGHT = 520;
+  // The pitch is laid out lengthwise (800 x 520) and drawn rotated 90 degrees,
+  // so the canvas is portrait with the goals at the top and bottom.
+  const WIDTH = 800; // pitch length
+  const HEIGHT = 520; // pitch width
 
   // Pitch rectangle (the lines). Goals sit outside it on the left and right.
   const FIELD = { left: 50, right: 750, top: 40, bottom: 480 };
@@ -22,7 +24,7 @@
     red: { dir: -1, color: '#ff6b6b', dark: '#c83a3a', keeper: '#ffcdd2' },
   };
 
-  const { ctx } = createCanvas(document.getElementById('game'), WIDTH, HEIGHT);
+  const { ctx } = createCanvas(document.getElementById('game'), HEIGHT, WIDTH);
 
   /** Grass stripes, lines, centre circle, penalty and goal areas, corner arcs. */
   function drawField() {
@@ -138,11 +140,15 @@
   };
 
   function drawScene() {
+    ctx.save();
+    ctx.translate(HEIGHT, 0);
+    ctx.rotate(Math.PI / 2);
     drawField();
     drawGoal(-1);
     drawGoal(1);
     for (const p of scene.players) drawPlayer(p);
     drawBall(scene.ball);
+    ctx.restore();
   }
 
   drawScene();
