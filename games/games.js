@@ -11,6 +11,6 @@ window.GAMES = [
     id: 'football',
     title: 'Football',
     emoji: '⚽',
-    description: 'A football field with players, ball and goals in simple shapes. No gameplay yet.',
+    description: 'Plan where your players and the ball go, press Go, and score against the computer.',
   },
 ];

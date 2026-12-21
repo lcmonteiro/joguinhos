@@ -1,0 +1,462 @@
+(function () {
+  // Turn-based play on the football board.
+  //
+  // Each turn has two parts. Planning: you pick one of your (blue) players and
+  // choose where he will go; if your team has the ball you can also pick the ball
+  // and choose where it will go. Then you press Go: your plans and the computer's
+  // plans (red) all play out at the same time. Nobody, and no ball, can go through
+  // a player: a move that is in the way is cut short, and one that meets a player
+  // while it plays out stops there. The movement and collision maths is in
+  // shared/physics/; this file holds the football rules.
+  const S = window.FootballScene;
+  const { dist, clamp, lerp, smoothstep, firstHit, sweep, freeSpot, nearest } = window.Physics;
+  const { FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R: R, BALL_R: B, scene, hooks } = S;
+  const players = scene.players;
+  const ball = scene.ball;
+
+  const USER = 'home';
+  const CPU = 'away';
+
+  const MAX_MOVE = 150;          // how far a player can go in one turn
+  const MAX_KICK = 300;          // how far the ball can go in one turn
+  const GAP = 1;                 // space kept between two players that meet
+  const CONTACT = R + B;         // distance at which the ball touches a player
+  const POSSESS = CONTACT + 7;   // a player this close to the ball has it
+  const BOX = 110;               // depth of the penalty area; keepers stay inside
+  const TURN_SECONDS = 1.4;      // how long the moves take to play out
+  const GOAL_PAUSE = 900;        // ms before the restart after a goal
+
+  const kickoffSpots = players.map((p) => ({ x: p.x, y: p.y }));
+
+  let phase = 'plan';            // 'plan' | 'run' | 'goal'
+  let selected = null;           // a player, 'ball' or null
+  const plans = new Map();       // player -> { x, y, blocked }
+  let ballPlan = null;           // { x, y, blocked } or null
+  let run = null;                // the turn being played out
+  const score = { home: 0, away: 0 };
+
+  // --- Who has the ball -----------------------------------------------------
+
+  const holder = () => nearest(players, ball.x, ball.y, POSSESS);
+
+  const userHasBall = () => holder()?.team === USER;
+
+  // --- Where things may go --------------------------------------------------
+
+  function playerOk(p, x, y) {
+    if (x < FIELD.left + R || x > FIELD.right - R || y < FIELD.top + R || y > FIELD.bottom - R) return false;
+    if (p.keeper) {
+      const inX = p.team === USER ? x <= FIELD.left + BOX - R : x >= FIELD.right - BOX + R;
+      if (!inX || Math.abs(y - FIELD.cy) > BOX - R) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Limits a wish "player p goes to (tx, ty)" to what is allowed: at most MAX_MOVE
+   * away, inside the pitch, and stopping before any other player in the way (and
+   * before a spot a team-mate already plans to go to).
+   * Returns { x, y, blocked } or null when the player would not move.
+   */
+  function limitPlayer(p, tx, ty) {
+    const spots = [];
+    for (const [q, plan] of plans) {
+      if (q !== p && q.team === p.team) spots.push({ x: plan.x, y: plan.y, r: R });
+    }
+    const end = sweep(p, tx, ty, {
+      obstacles: [...players, ...spots],
+      gap: GAP,
+      maxDistance: MAX_MOVE,
+      inside: (x, y) => playerOk(p, x, y),
+    });
+    if (end.moved < 3) return null;
+    return { x: end.x, y: end.y, blocked: !!end.hit };
+  }
+
+  function ballOk(x, y) {
+    if (x >= FIELD.left + B && x <= FIELD.right - B && y >= FIELD.top + B && y <= FIELD.bottom - B) return true;
+    // Past the goal line only through the goal mouth, up to the back of the net.
+    return Math.abs(y - FIELD.cy) <= GOAL_HALF - B
+      && x >= FIELD.left - GOAL_DEPTH + B && x <= FIELD.right + GOAL_DEPTH - B;
+  }
+
+  /**
+   * Limits a wish "the ball goes to (tx, ty)": at most MAX_KICK away, inside the
+   * pitch (or the goal) and stopping when it meets a player.
+   */
+  function limitBall(tx, ty) {
+    const end = sweep(ball, tx, ty, { obstacles: players, maxDistance: MAX_KICK, inside: ballOk });
+    if (end.moved < 3) return null;
+    return { x: end.x, y: end.y, blocked: !!end.hit };
+  }
+
+  function setPlayerPlan(p, x, y) {
+    const plan = limitPlayer(p, x, y);
+    if (plan) plans.set(p, plan);
+    else plans.delete(p);
+    return plan;
+  }
+
+  function setBallPlan(x, y) {
+    ballPlan = limitBall(x, y);
+    return ballPlan;
+  }
+
+  // --- The computer's turn --------------------------------------------------
+
+  /** The computer (red) attacks the left goal. */
+  function planCpu() {
+    const mine = players.filter((p) => p.team === CPU);
+    const keeper = mine.find((p) => p.keeper);
+    const field = mine.filter((p) => !p.keeper);
+    const owner = holder();
+    const goalY = FIELD.cy;
+    const spotOf = (p) => kickoffSpots[players.indexOf(p)];
+
+    // Keeper: stay on the line facing the ball, and go for it when it comes close.
+    if (owner !== keeper) {
+      const close = dist(ball, keeper) < 90 && owner?.team !== CPU;
+      if (close) setPlayerPlan(keeper, ball.x, ball.y);
+      else setPlayerPlan(keeper, FIELD.right - 22, clamp(ball.y, goalY - 35, goalY + 35));
+    }
+
+    if (owner?.team === CPU) {
+      if (owner === keeper) {
+        // Clear it up the pitch.
+        setBallPlan(keeper.x - MAX_KICK, clamp(ball.y + (Math.random() - 0.5) * 200, FIELD.top + 60, FIELD.bottom - 60));
+      } else if (owner.x - FIELD.left < 330) {
+        // Close enough: shoot.
+        setBallPlan(FIELD.left - 12, goalY + (Math.random() - 0.5) * 90);
+      } else {
+        // Pass to a more advanced team-mate if the lane is clear, otherwise run with it.
+        let pass = null;
+        for (const r of field) {
+          if (r === owner || r.x > owner.x - 40) continue;
+          const spot = limitPlayer(r, r.x - 60, r.y + (goalY - r.y) * 0.3);
+          const dest = spot || { x: r.x, y: r.y };
+          const path = limitBall(dest.x, dest.y);
+          if (path && dist(path, dest) < CONTACT + 8 && (!pass || dest.x < pass.dest.x)) pass = { r, dest, spot };
+        }
+        if (pass) {
+          if (pass.spot) plans.set(pass.r, pass.spot);
+          setBallPlan(pass.dest.x, pass.dest.y);
+        } else {
+          const run = setPlayerPlan(owner, owner.x - 100, owner.y + (goalY - owner.y) * 0.25);
+          const to = run || owner;
+          setBallPlan(to.x - (CONTACT + 1), to.y);
+        }
+      }
+    }
+
+    // Everybody else: attackers push forward, defenders press the ball or hold their shape.
+    const others = field.filter((p) => p !== owner);
+    const byBall = [...others].sort((a, b) => dist(a, ball) - dist(b, ball));
+    byBall.forEach((p, i) => {
+      if (plans.has(p)) return;
+      if (owner?.team === CPU) {
+        setPlayerPlan(p, p.x - 80, p.y + (goalY - p.y) * 0.2);
+      } else if (i < 2) {
+        setPlayerPlan(p, ball.x, ball.y); // chase the ball, or press whoever has it
+      } else {
+        const spot = spotOf(p);
+        setPlayerPlan(p, spot.x + (ball.x - FIELD.cx) * 0.5, spot.y);
+      }
+    });
+  }
+
+  // --- Playing a turn out ---------------------------------------------------
+
+  function startRun() {
+    phase = 'run';
+    selected = null;
+    run = {
+      t: 0,
+      moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y, stopped: false })),
+      ball: ballPlan && { sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
+    };
+    plans.clear();
+    ballPlan = null;
+    updateControls();
+  }
+
+  /** Moves everything on by dt seconds. Returns true when the turn is over. */
+  function advance(dt) {
+    run.t = Math.min(run.t + dt, TURN_SECONDS);
+    const s = smoothstep(run.t / TURN_SECONDS);
+
+    for (const m of run.moves) {
+      if (m.stopped) continue;
+      const x = lerp(m.sx, m.tx, s);
+      const y = lerp(m.sy, m.ty, s);
+      // A player stops when a step would bring him into another player.
+      if (firstHit(m.p, x, y, players, GAP)) m.stopped = true;
+      else { m.p.x = x; m.p.y = y; }
+    }
+
+    const b = run.ball;
+    if (b && !b.stopped) {
+      const x = lerp(b.sx, b.tx, s);
+      const y = lerp(b.sy, b.ty, s);
+      // The ball stops when it meets a player.
+      if (firstHit(ball, x, y, players)) b.stopped = true;
+      else { ball.x = x; ball.y = y; }
+    }
+
+    return run.t >= TURN_SECONDS;
+  }
+
+  /** A ball a player ended up on top of is pushed out beside him, the way he was heading. */
+  function nudgeBall() {
+    if (!players.some((p) => dist(p, ball) < CONTACT)) return;
+    // Favour the way the nearest player was heading.
+    const near = nearest(players, ball.x, ball.y);
+    const m = run.moves.find((mv) => mv.p === near);
+    const len = m ? Math.hypot(m.tx - m.sx, m.ty - m.sy) : 0;
+    const spot = freeSpot(ball, players, {
+      gap: 1,
+      inside: (x, y) => x >= FIELD.left + B && x <= FIELD.right - B && y >= FIELD.top + B && y <= FIELD.bottom - B,
+      prefer: len > 0 ? { x: (m.tx - m.sx) / len, y: (m.ty - m.sy) / len } : null,
+    });
+    if (spot) { ball.x = spot.x; ball.y = spot.y; }
+  }
+
+  /** 'home' or 'away' when the ball is in a goal. */
+  function goalScoredBy() {
+    if (Math.abs(ball.y - FIELD.cy) > GOAL_HALF) return null;
+    if (ball.x > FIELD.right + B) return USER;
+    if (ball.x < FIELD.left - B) return CPU;
+    return null;
+  }
+
+  function finishTurn() {
+    nudgeBall();
+    run = null;
+    phase = 'plan';
+    updateControls();
+  }
+
+  function kickoff(team) {
+    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; });
+    ball.x = FIELD.cx;
+    ball.y = FIELD.cy;
+    // The team kicking off starts with a forward next to the ball.
+    const forward = players.filter((p) => p.team === team && !p.keeper)[3];
+    forward.x = FIELD.cx + (team === USER ? -1 : 1) * (CONTACT + 1);
+    forward.y = FIELD.cy;
+  }
+
+  function goal(team) {
+    score[team] += 1;
+    run = null;
+    phase = 'goal';
+    updateControls();
+    setTimeout(() => {
+      kickoff(team === USER ? CPU : USER);
+      phase = 'plan';
+      updateControls();
+      S.drawScene();
+    }, GOAL_PAUSE);
+  }
+
+  /** Steps the turn by dt and redraws. Returns true when the turn is over. */
+  function step(dt) {
+    const over = advance(dt);
+    const scorer = goalScoredBy();
+    if (scorer) { goal(scorer); S.drawScene(); return true; }
+    if (over) finishTurn();
+    S.drawScene();
+    return over;
+  }
+
+  /** Starts the turn: the computer plans its moves, then everything starts playing out. */
+  function begin() {
+    if (phase !== 'plan') return false;
+    planCpu();
+    startRun();
+    return true;
+  }
+
+  function go() {
+    if (!begin()) return false;
+    let last = performance.now();
+    function frame(now) {
+      if (phase !== 'run') return;
+      const over = step(Math.min((now - last) / 1000, 0.05));
+      last = now;
+      if (!over) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    return true;
+  }
+
+  /** Plays the whole turn at once, without animation. For tests. */
+  function playInstant() {
+    if (!begin()) return false;
+    while (phase === 'run') step(1 / 60);
+    return true;
+  }
+
+  // --- Controls -------------------------------------------------------------
+
+  const container = document.getElementById('game');
+  const bar = document.createElement('div');
+  bar.className = 'board-controls';
+  bar.innerHTML = '<span class="score" aria-live="polite"><b class="home">0</b><span aria-hidden="true">–</span><b class="away">0</b></span>'
+    + '<button type="button" class="go" aria-label="Play the planned moves">Go ▶</button>';
+  container.appendChild(bar);
+  const goButton = bar.querySelector('.go');
+  goButton.addEventListener('click', go);
+
+  function updateControls() {
+    bar.querySelector('.home').textContent = score.home;
+    bar.querySelector('.away').textContent = score.away;
+    goButton.disabled = phase !== 'plan';
+  }
+
+  // --- Picking and planning with the pointer ---------------------------------
+
+  /** The element of yours under a point: the ball (when you have it) or one of your players. */
+  function pick(pt) {
+    if (userHasBall() && dist(pt, ball) <= B + 8) return 'ball';
+    let best = null;
+    let bestDist = R + 6;
+    for (const p of players) {
+      if (p.team !== USER) continue;
+      const d = dist(pt, p);
+      if (d <= bestDist) { best = p; bestDist = d; }
+    }
+    return best;
+  }
+
+  /** A planned spot under a point, if any. */
+  function ghostAt(pt) {
+    if (ballPlan && dist(pt, ballPlan) <= B + 8) return 'ball';
+    for (const [p, plan] of plans) if (dist(pt, plan) <= R) return p;
+    return null;
+  }
+
+  function setTarget(sel, pt) {
+    if (sel === 'ball') setBallPlan(pt.x, pt.y);
+    else setPlayerPlan(sel, pt.x, pt.y);
+  }
+
+  function clearPlan(sel) {
+    if (sel === 'ball') ballPlan = null;
+    else plans.delete(sel);
+  }
+
+  let drag = null;
+
+  S.canvas.addEventListener('pointerdown', (e) => {
+    if (phase !== 'plan') return;
+    const pt = S.toPitch(e.clientX, e.clientY);
+    const hit = pick(pt);
+    if (hit) {
+      drag = { hit, wasSelected: selected === hit, x: e.clientX, y: e.clientY, moved: false };
+      selected = hit;
+      S.canvas.setPointerCapture?.(e.pointerId);
+    } else {
+      const ghost = ghostAt(pt);
+      if (ghost) { clearPlan(ghost); if (selected === ghost) selected = null; }
+      else if (selected) setTarget(selected, pt);
+    }
+    S.drawScene();
+  });
+
+  S.canvas.addEventListener('pointermove', (e) => {
+    if (!drag || phase !== 'plan') return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
+    if (drag.moved) {
+      setTarget(drag.hit, S.toPitch(e.clientX, e.clientY));
+      S.drawScene();
+    }
+  });
+
+  function endDrag() {
+    if (!drag) return;
+    // Tapping the piece that was already selected lets go of it.
+    if (!drag.moved && drag.wasSelected) selected = null;
+    drag = null;
+    S.drawScene();
+  }
+  S.canvas.addEventListener('pointerup', endDrag);
+  S.canvas.addEventListener('pointercancel', endDrag);
+
+  // --- Drawing the plans ----------------------------------------------------
+
+  function ghost(ctx, x, y, r, color, fill) {
+    ctx.globalAlpha = S.theme().planOpacity * 0.5;
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = S.theme().planOpacity;
+    ctx.strokeStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  function path(ctx, a, b, color) {
+    ctx.globalAlpha = S.theme().planOpacity;
+    ctx.strokeStyle = color;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+
+  hooks.under = function () {
+    if (phase !== 'plan') return;
+    const ctx = S.ctx;
+    const th = S.theme();
+    ctx.save();
+    ctx.lineWidth = th.planWidth;
+    ctx.setLineDash([6, 5]);
+
+    // How far the selected piece can go.
+    if (selected) {
+      const from = selected === 'ball' ? ball : selected;
+      const reach = selected === 'ball' ? MAX_KICK : MAX_MOVE;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
+      ctx.clip();
+      ctx.globalAlpha = th.planOpacity * 0.4;
+      ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[USER].line;
+      ctx.beginPath(); ctx.arc(from.x, from.y, reach, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const [p, plan] of plans) {
+      const color = plan.blocked ? th.blockedLine : th[p.team].line;
+      path(ctx, p, plan, color);
+      ghost(ctx, plan.x, plan.y, R, color, th[p.team].fill);
+    }
+    if (ballPlan) {
+      const color = ballPlan.blocked ? th.blockedLine : th.ball.line;
+      path(ctx, ball, ballPlan, color);
+      ghost(ctx, ballPlan.x, ballPlan.y, B, color, th.ball.fill);
+    }
+    ctx.restore();
+  };
+
+  hooks.over = function () {
+    if (phase !== 'plan' || !selected) return;
+    const ctx = S.ctx;
+    const at = selected === 'ball' ? ball : selected;
+    ctx.save();
+    ctx.strokeStyle = S.theme().selectLine;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(at.x, at.y, (selected === 'ball' ? B : R) + 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  };
+
+  // --- Start ----------------------------------------------------------------
+
+  kickoff(USER);
+  updateControls();
+  S.drawScene();
+
+  // The planning and turn functions, for tests and for building on.
+  window.FootballPlay = {
+    go, playInstant, step, pick, holder,
+    setPlayerPlan, setBallPlan, limitPlayer, limitBall, planCpu,
+    select(sel) { selected = sel; S.drawScene(); },
+    get state() { return { phase, selected, score, plans, ballPlan }; },
+    constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, TURN_SECONDS },
+  };
+})();

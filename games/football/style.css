@@ -1,8 +1,42 @@
-/* Page layout for the football board: make the field as large as the screen allows,
-   keeping its 520 x 800 shape. Colours live in themes.css. */
+/* Page layout for the football board: make the board as large as the screen allows,
+   keeping its 520 x 800 shape, with the score and Go button under it.
+   Colours live in themes.css. */
 .game-page { padding: 0.5rem; gap: 0.5rem; }
+.game-page #game {
+  --board-w: min(100vw - 1rem, (100dvh - 9rem) * 0.65);
+  width: var(--board-w);
+}
 .game-page #game canvas {
-  width: min(100%, calc((100dvh - 3rem) * 0.65)) !important;
+  width: 100% !important;
   border-radius: 0;
   background: var(--board-bg);
 }
+
+.board-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+.board-controls .score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font: 700 1.6rem/1 system-ui, sans-serif;
+}
+.board-controls .score .home { color: var(--home-line); }
+.board-controls .score .away { color: var(--away-line); }
+.board-controls .score span { color: var(--field-line); }
+.board-controls .go {
+  min-height: 2.75rem;
+  padding: 0 1.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--go-bg);
+  color: var(--go-text);
+  font: 700 1rem system-ui, sans-serif;
+  cursor: pointer;
+}
+.board-controls .go:disabled { opacity: 0.4; cursor: default; }
+.board-controls .go:focus-visible { outline: 3px solid var(--select-line); outline-offset: 2px; }

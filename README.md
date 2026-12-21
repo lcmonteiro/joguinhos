@@ -20,12 +20,15 @@ index.html            Launcher page that lists every game
 shared/
   engine.js           Game loop, keyboard and pointer input, collision and storage helpers
   theme.js            Light and dark mode, shared by every page
+  physics/            Simple physics for round things: paths that stop at obstacles, pushing apart
   style.css           Shared styles for the launcher and game pages
 games/
   games.js            Registry of games shown on the launcher
   _template/          Copy this to start a new game
   star-catcher/       Sample game
-  football/           Football field and pieces in simple shapes (no gameplay yet)
+  football/           Turn-based football on a board of simple shapes
+    game.js           The board: field, goals, players and ball
+    play.js           The turns: planning, the computer's moves, playing them out, goals
     themes.css        Colours and line sizes of the board; add new themes here
 ```
 
@@ -41,6 +44,15 @@ games/
 The launcher and every game have a ☀️/🌙 button that switches between light and dark mode. The choice is saved in the browser, so it is the same on every page and changes open tabs too. With no choice saved, the site follows the system setting.
 
 `shared/theme.js` sets `data-theme="light"` or `"dark"` on `<html>`. Load it in `<head>` before the stylesheets, and add `<button class="theme-toggle" type="button" data-theme-toggle></button>` where the button should go. In CSS, style dark mode with `:root[data-theme="dark"]`. In a canvas game, read the mode with `Theme.get()`; a game that only draws once can redraw with `Theme.onChange(callback)`.
+
+## Football
+
+You are blue (top) and attack the bottom goal. Each turn has two parts:
+
+1. **Plan.** Tap one of your players, then tap where he should go (or drag him there). A dashed line shows the route and a ring shows how far he can get in one turn. If your team has the ball, tap the ball in the same way to plan a pass or a shot. Tap a planned spot to cancel it, and tap a selected player again to let go.
+2. **Go.** Press **Go ▶** and all moves, yours and the computer's, play out at the same time. Players that are not given a move stay where they are.
+
+Nobody can go through another player, and neither can the ball. A route that is in the way is cut short and drawn in red, and a move that runs into a player while it plays out stops there. A pass to a team-mate ends at him; a shot can be saved by a player or the keeper. The ball is loose when no player is close to it, and the nearest player has it. The movement and collision maths is in `shared/physics/`.
 
 ## Football board themes
 
