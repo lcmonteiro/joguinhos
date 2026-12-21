@@ -10,7 +10,7 @@
   const HEIGHT = 520; // pitch width
 
   // Pitch rectangle (the lines). Goals sit outside it on the left and right.
-  const FIELD = { left: 50, right: 750, top: 40, bottom: 480 };
+  const FIELD = { left: 34, right: 766, top: 8, bottom: 512 };
   FIELD.cx = (FIELD.left + FIELD.right) / 2;
   FIELD.cy = (FIELD.top + FIELD.bottom) / 2;
   const GOAL_HALF = 60; // half the goal mouth height
@@ -26,20 +26,14 @@
 
   const { ctx } = createCanvas(document.getElementById('game'), HEIGHT, WIDTH);
 
-  /** Grass stripes, lines, centre circle, penalty and goal areas, corner arcs. */
+  /** White pitch with black lines: centre circle, penalty and goal areas, corner arcs. */
   function drawField() {
     const { left, right, top, bottom, cx, cy } = FIELD;
-    ctx.fillStyle = '#2e7d32';
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    const stripes = 10;
-    const sw = (right - left) / stripes;
-    for (let i = 0; i < stripes; i++) {
-      ctx.fillStyle = i % 2 ? '#388e3c' : '#33873a';
-      ctx.fillRect(left + i * sw, top, sw, bottom - top);
-    }
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    ctx.strokeStyle = '#000';
+    ctx.fillStyle = '#000';
     ctx.lineWidth = 2;
     ctx.strokeRect(left, top, right - left, bottom - top);
     ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, bottom); ctx.stroke();
@@ -70,18 +64,16 @@
     }
   }
 
-  /** A goal: a net rectangle behind the end line. side is -1 (left) or 1 (right). */
+  /** A goal: a black net rectangle behind the end line. side is -1 (left) or 1 (right). */
   function drawGoal(side) {
     const x = side < 0 ? FIELD.left - GOAL_DEPTH : FIELD.right;
     const y = FIELD.cy - GOAL_HALF;
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(x, y, GOAL_DEPTH, GOAL_HALF * 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
     ctx.lineWidth = 1;
     for (let gy = y + 10; gy < y + GOAL_HALF * 2; gy += 10) {
       ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + GOAL_DEPTH, gy); ctx.stroke();
     }
-    ctx.strokeStyle = '#fff';
+    ctx.strokeStyle = '#000';
     ctx.lineWidth = 4;
     ctx.strokeRect(x, y, GOAL_DEPTH, GOAL_HALF * 2);
   }
@@ -89,7 +81,7 @@
   /** A player: a circle, or a square for the keeper, with a triangle showing the attack direction. */
   function drawPlayer(p) {
     const t = TEAMS[p.team];
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
     ctx.beginPath(); ctx.ellipse(p.x + 3, p.y + 4, PLAYER_R, PLAYER_R * 0.8, 0, 0, Math.PI * 2); ctx.fill();
 
     ctx.fillStyle = p.keeper ? t.keeper : t.color;
@@ -112,7 +104,7 @@
 
   /** The ball: a white circle with a dark centre dot and a shadow. */
   function drawBall(b) {
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
     ctx.beginPath(); ctx.arc(b.x + 2, b.y + 3, BALL_R, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.strokeStyle = '#222';
