@@ -451,18 +451,21 @@
   bar.className = 'board-controls';
   bar.innerHTML = `
     <div class="scoreboard" role="status" aria-live="polite">
-      <div class="teams">
-        <span class="team home" title="Blue team"><i class="has-ball-dot" aria-hidden="true"></i><b class="n">0</b></span>
-        <span class="sep" aria-hidden="true">–</span>
-        <span class="team away" title="Red team"><b class="n">0</b><i class="has-ball-dot" aria-hidden="true"></i></span>
-      </div>
+      <span class="team home" title="Blue team">
+        <span class="who"><span class="name">You</span><i class="has-ball-dot" title="Has the ball" aria-hidden="true"></i></span>
+        <b class="n">0</b>
+      </span>
       <span class="turn">Turn 1</span>
+      <span class="team away" title="Red team">
+        <b class="n">0</b>
+        <span class="who"><i class="has-ball-dot" title="Has the ball" aria-hidden="true"></i><span class="name">CPU</span></span>
+      </span>
     </div>
     <p class="net-status" role="status" aria-live="polite" hidden></p>
     <button type="button" class="go">
+      <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg></span>
       <span class="label">Go</span>
       <span class="badge" hidden>0</span>
-      <span class="icon" aria-hidden="true">▶</span>
     </button>`;
   container.appendChild(bar);
   const goButton = bar.querySelector('.go');
@@ -482,7 +485,8 @@
       side.classList.toggle('has-ball', owner === team);
     }
     bar.querySelector('.turn').textContent = `Turn ${turn}`;
-    for (const team of [USER, CPU]) bar.querySelector(`.team.${team}`).classList.toggle('me', !!online && team === USER);
+    bar.querySelector(`.team.${USER} .name`).textContent = 'You';
+    bar.querySelector(`.team.${CPU} .name`).textContent = online ? 'Friend' : 'CPU';
     const status = bar.querySelector('.net-status');
     const friendReady = online?.role === 'host' ? !!guestPlan : hostHold;
     status.hidden = !online;
@@ -499,6 +503,7 @@
     goButton.classList.toggle('ready', planning && !locked && moves > 0);
     goButton.classList.toggle('running', phase === 'run');
     goButton.classList.toggle('goal', phase === 'goal');
+    goButton.classList.toggle('waiting', planning && locked);
     goButton.querySelector('.label').textContent = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : locked ? 'Waiting…' : 'Go';
     const badge = goButton.querySelector('.badge');
     badge.hidden = !(planning && !locked && moves > 0);
