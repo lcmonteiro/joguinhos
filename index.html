@@ -12,14 +12,13 @@
     <p>Small games made with JavaScript and HTML.</p>
   </header>
   <main id="game-list" class="game-list"></main>
-  <script type="module">
-    import { games } from './games/games.js';
-
+  <script src="games/games.js"></script>
+  <script>
     const list = document.getElementById('game-list');
-    for (const game of games) {
+    for (const game of window.GAMES) {
       const card = document.createElement('a');
       card.className = 'game-card';
-      card.href = `games/${game.id}/`;
+      card.href = `games/${game.id}/index.html`;
       card.innerHTML = `<span class="game-emoji">${game.emoji}</span>
         <h2>${game.title}</h2>
         <p>${game.description}</p>`;

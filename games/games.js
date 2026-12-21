@@ -1,6 +1,6 @@
 // Registry of games shown on the launcher page.
 // To add a game: copy games/_template to games/<id>/ and add an entry here.
-export const games = [
+window.GAMES = [
   {
     id: 'star-catcher',
     title: 'Star Catcher',
