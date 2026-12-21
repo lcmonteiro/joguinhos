@@ -22,6 +22,7 @@
   let locked = false;            // online: you pressed Go and wait for the other player
   let hostReady = false;         // online host: the host pressed Go
   let guestPlan = null;          // online host: the plans the guest sent
+  let hostHold = false;          // online guest: the host pressed Go and waits for us
 
   const MAX_MOVE = 150;          // how far a player can go in one turn
   const MAX_KICK = 300;          // how far the ball can go in one turn
@@ -312,7 +313,7 @@
       // Online both players plan, press Go, and the turn starts when both have.
       locked = true;
       if (online.role === 'guest') online.send({ t: 'ready', plans: packPlans() });
-      else { hostReady = true; startOnlineTurn(); }
+      else { hostReady = true; online.send({ t: 'hold' }); startOnlineTurn(); }
       updateControls();
       S.drawScene();
       return true;
@@ -370,11 +371,16 @@
     if (msg.t === 'ready' && online.role === 'host') {
       guestPlan = msg.plans;
       startOnlineTurn();
+      updateControls();
+    } else if (msg.t === 'hold' && online.role === 'guest') {
+      hostHold = true;
+      updateControls();
     } else if (msg.t === 'run' && online.role === 'guest') {
       plans.clear();
       ballPlan = null;
       unpackPlans(msg.plans);
       locked = false;
+      hostHold = false;
       startRun();
       animate();
     } else if (msg.t === 'state' && online.role === 'guest') {
@@ -384,7 +390,7 @@
       turn = msg.turn;
       phase = msg.phase;
       run = null;
-      if (phase !== 'goal') { plans.clear(); ballPlan = null; locked = false; selected = null; }
+      if (phase !== 'goal') { plans.clear(); ballPlan = null; locked = false; hostHold = false; selected = null; }
       showScorer(msg.scorer);
       updateControls();
       S.drawScene();
@@ -423,6 +429,7 @@
     locked = false;
     hostReady = false;
     guestPlan = null;
+    hostHold = false;
     score.home = 0; score.away = 0;
     turn = 1;
     phase = 'plan';
@@ -445,12 +452,13 @@
   bar.innerHTML = `
     <div class="scoreboard" role="status" aria-live="polite">
       <div class="teams">
-        <span class="team home" title="Blue"><i class="has-ball-dot" aria-hidden="true"></i><b class="n">0</b></span>
+        <span class="team home" title="Blue team"><i class="has-ball-dot" aria-hidden="true"></i><b class="n">0</b></span>
         <span class="sep" aria-hidden="true">–</span>
-        <span class="team away" title="Red"><b class="n">0</b><i class="has-ball-dot" aria-hidden="true"></i></span>
+        <span class="team away" title="Red team"><b class="n">0</b><i class="has-ball-dot" aria-hidden="true"></i></span>
       </div>
       <span class="turn">Turn 1</span>
     </div>
+    <p class="net-status" role="status" aria-live="polite" hidden></p>
     <button type="button" class="go">
       <span class="label">Go</span>
       <span class="badge" hidden>0</span>
@@ -473,9 +481,18 @@
       side.querySelector('.n').textContent = score[team];
       side.classList.toggle('has-ball', owner === team);
     }
-    bar.querySelector('.turn').textContent = online
-      ? `Turn ${turn} · you are ${USER === 'home' ? 'blue' : 'red'}`
-      : `Turn ${turn}`;
+    bar.querySelector('.turn').textContent = `Turn ${turn}`;
+    for (const team of [USER, CPU]) bar.querySelector(`.team.${team}`).classList.toggle('me', !!online && team === USER);
+    const status = bar.querySelector('.net-status');
+    const friendReady = online?.role === 'host' ? !!guestPlan : hostHold;
+    status.hidden = !online;
+    status.className = 'net-status' + (locked ? ' waiting' : friendReady ? ' ready' : '');
+    status.textContent = !online ? ''
+      : phase === 'run' ? 'Playing the turn…'
+      : phase === 'goal' ? 'Goal!'
+      : locked ? 'Waiting for your friend…'
+      : friendReady ? 'Your friend is ready. Press Go!'
+      : 'Plan your moves, then press Go';
 
     const planning = phase === 'plan';
     goButton.disabled = !planning || locked;

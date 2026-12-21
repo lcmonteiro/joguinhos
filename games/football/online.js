@@ -20,41 +20,57 @@
 
   // --- Dialog ---------------------------------------------------------------
 
+  const GLOBE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>';
   const nav = document.querySelector('nav');
   const openBtn = document.createElement('button');
   openBtn.type = 'button';
   openBtn.className = 'online-open';
-  openBtn.textContent = 'Play online';
+  openBtn.innerHTML = `${GLOBE}<span>Play online</span>`;
   nav.insertBefore(openBtn, nav.querySelector('[data-theme-toggle]'));
 
   const dialog = document.createElement('dialog');
   dialog.className = 'online-dialog';
   dialog.innerHTML = `
-    <form method="dialog" class="close-row"><button aria-label="Close">✕</button></form>
-    <h2>Play online</h2>
-    <p class="status" role="status" aria-live="polite"></p>
+    <form method="dialog"><button class="close" aria-label="Close">✕</button></form>
+    <header>
+      <span class="globe" aria-hidden="true">${GLOBE}</span>
+      <h2>Play online</h2>
+    </header>
+    <p class="status" role="status" aria-live="polite" hidden></p>
     <div class="view idle">
-      <button type="button" class="primary host">Host a match</button>
-      <p class="or">or join a friend</p>
-      <form class="join-form">
-        <input class="code-input" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false"
-               maxlength="${CODE_LENGTH}" placeholder="CODE" aria-label="Match code">
-        <button type="submit">Join</button>
-      </form>
+      <section class="card">
+        <h3>Start a match</h3>
+        <p class="sub">You play <b class="blue">blue</b>. Your friend joins with a link or a code.</p>
+        <button type="button" class="primary host">Host a match</button>
+      </section>
+      <section class="card">
+        <h3>Join a friend</h3>
+        <p class="sub">You play <b class="red">red</b>. Type the code your friend shows you.</p>
+        <form class="join-form">
+          <input class="code-input" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false"
+                 maxlength="${CODE_LENGTH}" placeholder="• • • • •" aria-label="Match code">
+          <button type="submit" class="primary">Join</button>
+        </form>
+      </section>
     </div>
     <div class="view share" hidden>
-      <div class="code" aria-label="Match code"></div>
+      <button type="button" class="code" aria-label="Match code, tap to copy"></button>
+      <p class="hint">Tap the code to copy it</p>
       <div class="row">
         <button type="button" class="primary share-link">Share link</button>
         <button type="button" class="copy-link">Copy link</button>
       </div>
-      <p class="hint">Your friend opens the link, or types the code here, and plays the red team.</p>
+      <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Waiting for your friend</p>
     </div>
     <div class="view connected" hidden>
+      <div class="teams">
+        <span class="chip blue">You: <b class="me-team"></b></span>
+        <span class="chip red">Friend: <b class="them-team"></b></span>
+      </div>
       <p class="hint">Each of you plans your moves and presses Go. The turn plays when both have.</p>
     </div>
     <button type="button" class="leave" hidden>Leave match</button>`;
-  document.body.appendChild(dialog);
+  document.getElementById('game').appendChild(dialog); // inside #game so it gets the board's colours
 
   const $ = (sel) => dialog.querySelector(sel);
   const views = { idle: $('.idle'), share: $('.share'), connected: $('.connected') };
@@ -62,12 +78,14 @@
   const leaveBtn = $('.leave');
   const input = $('.code-input');
 
-  function show(view, text) {
+  function show(view, text, isError = false) {
     for (const [name, el] of Object.entries(views)) el.hidden = name !== view;
     leaveBtn.hidden = view === 'idle';
     statusEl.textContent = text || '';
+    statusEl.classList.toggle('error', isError);
+    statusEl.hidden = !text;
     openBtn.classList.toggle('live', state === 'connected');
-    openBtn.textContent = state === 'connected' ? 'Online ●' : 'Play online';
+    openBtn.querySelector('span').textContent = state === 'connected' ? 'Online' : 'Play online';
   }
 
   openBtn.addEventListener('click', () => dialog.showModal());
@@ -102,7 +120,9 @@
     conn = peer = null;
     state = 'idle';
     if (wasOnline) P.stopOnline();
-    show('idle', message || '');
+    show('idle', message || '', !!message && !/^You left/.test(message));
+    // Say why the match ended, even when the dialog was closed.
+    if (message && !dialog.open) dialog.showModal();
   }
 
   function attach(c, role) {
@@ -110,8 +130,10 @@
     c.on('open', () => {
       state = 'connected';
       P.startOnline(role, (msg) => { if (c.open) c.send(msg); });
-      show('connected', role === 'host' ? 'Friend connected. You are blue.' : 'Connected. You are red.');
-      setTimeout(() => dialog.open && dialog.close(), 900);
+      $('.me-team').textContent = role === 'host' ? 'blue' : 'red';
+      $('.them-team').textContent = role === 'host' ? 'red' : 'blue';
+      show('connected', role === 'host' ? 'Your friend joined!' : 'Connected!');
+      setTimeout(() => dialog.open && dialog.close(), 1600);
     });
     c.on('data', (msg) => P.receive(msg));
     c.on('close', () => { if (conn === c) teardown('The other player left. Back to playing the computer.'); });
@@ -126,7 +148,7 @@
     peer = new window.Peer(PREFIX + code);
     peer.on('open', () => {
       $('.code').textContent = code;
-      show('share', 'Waiting for your friend…');
+      show('share', '');
     });
     peer.on('connection', (c) => {
       if (conn) { c.on('open', () => c.close()); return; } // one friend at a time
@@ -166,6 +188,9 @@
   input.addEventListener('input', () => { input.value = input.value.toUpperCase(); });
   leaveBtn.addEventListener('click', () => teardown('You left the match.'));
 
+  $('.code').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(code); $('.share .hint').textContent = 'Code copied ✓'; } catch (e) { /* ignore */ }
+  });
   $('.copy-link').addEventListener('click', async (e) => {
     try { await navigator.clipboard.writeText(link()); e.target.textContent = 'Copied ✓'; }
     catch (err) { e.target.textContent = link(); }
