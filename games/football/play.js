@@ -486,7 +486,8 @@
     }
     bar.querySelector('.turn').textContent = `Turn ${turn}`;
     bar.querySelector(`.team.${USER} .name`).textContent = 'You';
-    bar.querySelector(`.team.${CPU} .name`).textContent = online ? 'Friend' : 'CPU';
+    bar.querySelector(`.team.${CPU} .name`).textContent = !online ? 'CPU'
+      : (online.role === 'host' ? !!guestPlan : hostHold) ? 'Ready ✓' : 'Friend';
     const status = bar.querySelector('.net-status');
     const friendReady = online?.role === 'host' ? !!guestPlan : hostHold;
     status.hidden = !online;
