@@ -6,8 +6,13 @@
  * #game; another theme is picked with data-board-theme="<name>" on #game, or by
  * opening the page with ?theme=<name>.
  *
- * To add a theme, copy a block below, give it a new name and change the values.
- * Any variable a theme leaves out keeps its default value.
+ * To add a theme, add a block like this one below the default, with a new name,
+ * and set only the values that change; the rest keep their default value:
+ *
+ *   #game[data-board-theme="night"] {
+ *     --board-bg: #0f172a;
+ *     --field-fill: #111c33;
+ *   }
  */
 
 /* Default: light and quiet field so the players and ball stand out. */
@@ -28,21 +33,6 @@
   --arrow-opacity: 1;           /* arrow on each player showing its attack direction */
   --keeper-corner: 5;           /* corner radius of the keeper's square */
 
-  --ball-line: #111827;
-  --ball-fill: #ffffff;
-}
-
-/* Grass: deep green field with soft white lines and light players. */
-#game[data-board-theme="grass"] {
-  --board-bg: #23562f;
-  --field-fill: #2b6638;
-  --field-line: rgba(255, 255, 255, 0.45);
-  --goal-line: #ffffff;
-  --goal-net: rgba(255, 255, 255, 0.25);
-  --home-line: #1e3a8a;
-  --home-fill: #dbe6ff;
-  --away-line: #991b1b;
-  --away-fill: #ffe1dc;
   --ball-line: #111827;
   --ball-fill: #ffffff;
 }
