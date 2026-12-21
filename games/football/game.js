@@ -18,27 +18,41 @@
   const PLAYER_R = 14;
   const BALL_R = 7;
 
+  // One visual style for every element: flat fills, no shadows, and the same
+  // ink colour and line weight for every outline.
+  const INK = '#1f2328';
+  const LINE = 2.5;
+  const NET = '#d0d4d9';
+
   // Blue attacks to the right (+1), red attacks to the left (-1).
   const TEAMS = {
-    blue: { dir: 1, color: '#4fc3f7', dark: '#1e88c8', keeper: '#b3e5fc' },
-    red: { dir: -1, color: '#ff6b6b', dark: '#c83a3a', keeper: '#ffcdd2' },
+    blue: { dir: 1, color: '#3d7be0' },
+    red: { dir: -1, color: '#e5533d' },
   };
 
   const { ctx } = createCanvas(document.getElementById('game'), HEIGHT, WIDTH);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-  /** White pitch with black lines: centre circle, penalty and goal areas, corner arcs. */
+  function ink(width = LINE) {
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = INK;
+    ctx.lineWidth = width;
+  }
+
+  const dot = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+
+  /** White pitch with ink lines: centre circle, penalty and goal areas, corner arcs. */
   function drawField() {
     const { left, right, top, bottom, cx, cy } = FIELD;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    ctx.strokeStyle = '#000';
-    ctx.fillStyle = '#000';
-    ctx.lineWidth = 2;
+    ink();
     ctx.strokeRect(left, top, right - left, bottom - top);
     ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, bottom); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, 60, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+    dot(cx, cy, 3.5);
 
     for (const side of [-1, 1]) {
       const x = side < 0 ? left : right;
@@ -49,7 +63,7 @@
       ctx.strokeRect(side < 0 ? x : x - boxW, cy - boxH / 2, boxW, boxH);
       ctx.strokeRect(side < 0 ? x : x - smallW, cy - smallH / 2, smallW, smallH);
       const spotX = x - side * 80;
-      ctx.beginPath(); ctx.arc(spotX, cy, 2.5, 0, Math.PI * 2); ctx.fill();
+      dot(spotX, cy, 3.5);
       const a = Math.acos(30 / 50);
       ctx.beginPath();
       if (side < 0) ctx.arc(spotX, cy, 50, -a, a);
@@ -64,54 +78,50 @@
     }
   }
 
-  /** A goal: a black net rectangle behind the end line. side is -1 (left) or 1 (right). */
+  /** A goal: an ink frame behind the end line with a light net. side is -1 (left) or 1 (right). */
   function drawGoal(side) {
     const x = side < 0 ? FIELD.left - GOAL_DEPTH : FIELD.right;
     const y = FIELD.cy - GOAL_HALF;
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.strokeStyle = NET;
     ctx.lineWidth = 1;
-    for (let gy = y + 10; gy < y + GOAL_HALF * 2; gy += 10) {
+    for (let gy = y + 8; gy < y + GOAL_HALF * 2; gy += 8) {
       ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + GOAL_DEPTH, gy); ctx.stroke();
     }
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 4;
+    for (let gx = x + 7; gx < x + GOAL_DEPTH; gx += 7) {
+      ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + GOAL_HALF * 2); ctx.stroke();
+    }
+    ink();
     ctx.strokeRect(x, y, GOAL_DEPTH, GOAL_HALF * 2);
   }
 
-  /** A player: a circle, or a square for the keeper, with a triangle showing the attack direction. */
+  /** A player: a team-coloured circle (a rounded square for the keeper) with a white arrow showing the attack direction. */
   function drawPlayer(p) {
     const t = TEAMS[p.team];
-    ctx.fillStyle = 'rgba(0,0,0,0.12)';
-    ctx.beginPath(); ctx.ellipse(p.x + 3, p.y + 4, PLAYER_R, PLAYER_R * 0.8, 0, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = p.keeper ? t.keeper : t.color;
-    ctx.strokeStyle = t.dark;
-    ctx.lineWidth = 3;
+    const r = PLAYER_R;
+    ink();
+    ctx.fillStyle = t.color;
     ctx.beginPath();
-    if (p.keeper) ctx.rect(p.x - PLAYER_R + 1, p.y - PLAYER_R + 1, PLAYER_R * 2 - 2, PLAYER_R * 2 - 2);
-    else ctx.arc(p.x, p.y, PLAYER_R, 0, Math.PI * 2);
+    if (p.keeper) ctx.roundRect(p.x - r, p.y - r, r * 2, r * 2, 5);
+    else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = t.dark;
+    ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.moveTo(p.x + t.dir * 8, p.y);
-    ctx.lineTo(p.x - t.dir * 3, p.y - 5);
-    ctx.lineTo(p.x - t.dir * 3, p.y + 5);
+    ctx.moveTo(p.x + t.dir * 7, p.y);
+    ctx.lineTo(p.x - t.dir * 4, p.y - 6);
+    ctx.lineTo(p.x - t.dir * 4, p.y + 6);
     ctx.closePath();
     ctx.fill();
   }
 
-  /** The ball: a white circle with a dark centre dot and a shadow. */
+  /** The ball: a white circle with an ink outline and centre dot. */
   function drawBall(b) {
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.beginPath(); ctx.arc(b.x + 2, b.y + 3, BALL_R, 0, Math.PI * 2); ctx.fill();
+    ink();
     ctx.fillStyle = '#fff';
-    ctx.strokeStyle = '#222';
-    ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#222';
-    ctx.beginPath(); ctx.arc(b.x, b.y, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = INK;
+    dot(b.x, b.y, 2.5);
   }
 
   // Starting line-up: a keeper and four outfield players per team.
