@@ -24,7 +24,7 @@ games/
   games.js            Registry of games shown on the launcher
   _template/          Copy this to start a new game
   star-catcher/       Sample game
-  football/           3-a-side football against the computer
+  football/           Football field and pieces in simple shapes (no gameplay yet)
 ```
 
 ## Add a new game
