@@ -34,6 +34,7 @@
   let ballPlan = null;           // { x, y, blocked } or null
   let run = null;                // the turn being played out
   const score = { home: 0, away: 0 };
+  let turn = 1;                  // which turn of the match is being planned
 
   // --- Who has the ball -----------------------------------------------------
 
@@ -183,6 +184,7 @@
   function advance(dt) {
     run.t = Math.min(run.t + dt, TURN_SECONDS);
     const s = smoothstep(run.t / TURN_SECONDS);
+    goButton.style.setProperty('--progress', (run.t / TURN_SECONDS).toFixed(3));
 
     for (const m of run.moves) {
       if (m.stopped) continue;
@@ -231,6 +233,7 @@
   function finishTurn() {
     nudgeBall();
     run = null;
+    turn += 1;
     phase = 'plan';
     updateControls();
   }
@@ -250,9 +253,13 @@
     run = null;
     phase = 'goal';
     updateControls();
+    const side = bar.querySelector(`.team.${team}`);
+    side.classList.add('scored');
     setTimeout(() => {
       kickoff(team === USER ? CPU : USER);
       phase = 'plan';
+      turn += 1;
+      side.classList.remove('scored');
       updateControls();
       S.drawScene();
     }, GOAL_PAUSE);
@@ -301,16 +308,52 @@
   const container = document.getElementById('game');
   const bar = document.createElement('div');
   bar.className = 'board-controls';
-  bar.innerHTML = '<span class="score" aria-live="polite"><b class="home">0</b><span aria-hidden="true">–</span><b class="away">0</b></span>'
-    + '<button type="button" class="go" aria-label="Play the planned moves">Go ▶</button>';
+  bar.innerHTML = `
+    <div class="scoreboard" role="status" aria-live="polite">
+      <div class="teams">
+        <span class="team home" title="You (blue)"><i class="has-ball-dot" aria-hidden="true"></i><b class="n">0</b></span>
+        <span class="sep" aria-hidden="true">–</span>
+        <span class="team away" title="Computer (red)"><b class="n">0</b><i class="has-ball-dot" aria-hidden="true"></i></span>
+      </div>
+      <span class="turn">Turn 1</span>
+    </div>
+    <button type="button" class="go">
+      <span class="label">Go</span>
+      <span class="badge" hidden>0</span>
+      <span class="icon" aria-hidden="true">▶</span>
+    </button>`;
   container.appendChild(bar);
   const goButton = bar.querySelector('.go');
   goButton.addEventListener('click', go);
+  // Enter also plays the turn (unless a button has the focus and Enter would press that).
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.repeat && document.activeElement?.tagName !== 'BUTTON') go();
+  });
 
+  /** Shows the score, who has the ball, the turn and what the Go button can do now. */
   function updateControls() {
-    bar.querySelector('.home').textContent = score.home;
-    bar.querySelector('.away').textContent = score.away;
-    goButton.disabled = phase !== 'plan';
+    const moves = plans.size + (ballPlan ? 1 : 0);
+    const owner = holder()?.team;
+    for (const team of [USER, CPU]) {
+      const side = bar.querySelector(`.team.${team}`);
+      side.querySelector('.n').textContent = score[team];
+      side.classList.toggle('has-ball', owner === team);
+    }
+    bar.querySelector('.turn').textContent = `Turn ${turn}`;
+
+    const planning = phase === 'plan';
+    goButton.disabled = !planning;
+    goButton.classList.toggle('ready', planning && moves > 0);
+    goButton.classList.toggle('running', phase === 'run');
+    goButton.classList.toggle('goal', phase === 'goal');
+    goButton.querySelector('.label').textContent = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : 'Go';
+    const badge = goButton.querySelector('.badge');
+    badge.hidden = !(planning && moves > 0);
+    badge.textContent = moves;
+    goButton.setAttribute('aria-label', planning
+      ? (moves ? `Play ${moves} planned move${moves === 1 ? '' : 's'}` : 'Play the turn with no planned moves')
+      : goButton.querySelector('.label').textContent);
+    if (phase !== 'run') goButton.style.setProperty('--progress', 0);
   }
 
   // --- Picking and planning with the pointer ---------------------------------
@@ -360,6 +403,7 @@
       if (ghost) { clearPlan(ghost); if (selected === ghost) selected = null; }
       else if (selected) setTarget(selected, pt);
     }
+    updateControls();
     S.drawScene();
   });
 
@@ -368,6 +412,7 @@
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved) {
       setTarget(drag.hit, S.toPitch(e.clientX, e.clientY));
+      updateControls();
       S.drawScene();
     }
   });
