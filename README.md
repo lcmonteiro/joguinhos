@@ -25,7 +25,6 @@ shared/
 games/
   games.js            Registry of games shown on the launcher
   _template/          Copy this to start a new game
-  star-catcher/       Sample game
   football/           Turn-based football on a board of simple shapes
     game.js           The board: field, goals, players and ball
     play.js           The turns: planning, the computer's moves, playing them out, goals
