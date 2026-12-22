@@ -32,6 +32,7 @@
     me: 'home',
     online: null,                // null when playing the computer, else { role, send } (see sync.js)
     locked: false,               // online: you pressed Go and wait for the other player
+    offline: false,              // online: the link dropped and is being restored
   };
 
   const other = (team) => (team === 'home' ? 'away' : 'home');

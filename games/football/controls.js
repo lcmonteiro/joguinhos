@@ -34,7 +34,7 @@
 
   /** Shows the score, who has the ball, the turn and what the Go button can do now. */
   function update() {
-    const { plans, ballPlan, phase, turn, score, online, locked, me } = F.match;
+    const { plans, ballPlan, phase, turn, score, online, locked, offline, me } = F.match;
     const friendReady = F.sync.friendReady();
     const moves = plans.size + (ballPlan ? 1 : 0);
     const owner = F.holder()?.team;
@@ -50,6 +50,7 @@
     const status = bar.querySelector('.net-status');
     status.hidden = !online;
     status.textContent = !online ? ''
+      : offline ? 'Connection lost. Reconnecting…'
       : phase === 'run' ? 'Playing the turn…'
       : phase === 'goal' ? 'Goal!'
       : phase === 'out' ? 'Out!'
@@ -63,7 +64,7 @@
     goButton.classList.toggle('goal', phase === 'goal');
     goButton.classList.toggle('running', phase === 'run' || phase === 'out');
     goButton.classList.toggle('waiting', planning && locked);
-    const label = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : locked ? 'Waiting…' : 'Go';
+    const label = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : 'Go';
     goButton.querySelector('.label').textContent = label;
     const badge = goButton.querySelector('.badge');
     badge.hidden = !goButton.classList.contains('ready');

@@ -7,6 +7,10 @@
   // that the moves go directly between them. sync.js holds the match messages
   // (used here as FootballPlay.startOnline / receive / stopOnline); this file is the connection
   // and the dialog.
+  //
+  // A dropped link does not end the match. Both phones keep it and try for a
+  // minute to connect again: the guest calls the host's code back, the host waits
+  // for it. Each side also pings the other, to notice a link that died silently.
   const PEER_SCRIPT = '../../shared/vendor/peerjs.min.js';
   const PREFIX = 'joguinhos-football-';
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alike characters
@@ -18,7 +22,16 @@
   let peer = null;
   let conn = null;
   let code = '';
-  let state = 'idle'; // idle | hosting | joining | connected
+  let state = 'idle'; // idle | hosting | joining | connected | reconnecting
+  let role = null;    // 'host' | 'guest'
+  let token = '';     // tells the host it is the same friend calling back
+  let lastHeard = 0;  // when the other phone last sent anything
+  let lostAt = 0;     // when the link dropped
+  let attemptAt = 0;  // when the guest last tried to call back
+
+  // How often to check the link, and how long to wait for things (ms).
+  const timing = { beat: 2000, silent: 8000, retry: 8000, giveUp: 60000 };
+  let beatTimer = null;
 
   // --- Dialog ---------------------------------------------------------------
 
@@ -87,7 +100,9 @@
     statusEl.classList.toggle('error', isError);
     statusEl.hidden = !text;
     openBtn.classList.toggle('live', state === 'connected');
-    openBtn.querySelector('span').textContent = state === 'connected' ? 'Online' : 'Play online';
+    openBtn.classList.toggle('lost', state === 'reconnecting');
+    openBtn.querySelector('span').textContent = state === 'connected' ? 'Online'
+      : state === 'reconnecting' ? 'Reconnecting…' : 'Play online';
   }
 
   openBtn.addEventListener('click', () => dialog.showModal());
@@ -117,68 +132,174 @@
   /** Closes the connection and goes back to playing the computer. */
   function teardown(message) {
     const wasOnline = !!P.online;
-    try { conn?.close(); } catch (e) { /* already closed */ }
-    try { peer?.destroy(); } catch (e) { /* already closed */ }
+    const [c, p] = [conn, peer];
     conn = peer = null;
     state = 'idle';
+    role = null;
+    clearInterval(beatTimer);
+    const close = () => {
+      try { c?.close(); } catch (e) { /* already closed */ }
+      try { p?.destroy(); } catch (e) { /* already closed */ }
+    };
+    // Tell the other phone this is goodbye, not a drop, and let that get there.
+    if (c?.open) { c.send({ t: 'bye' }); setTimeout(close, 300); } else close();
     if (wasOnline) P.stopOnline();
     show('idle', message || '', !!message && !/^You left/.test(message));
     // Say why the match ended, even when the dialog was closed.
     if (message && !dialog.open) dialog.showModal();
   }
 
-  function attach(c, role) {
+  const LEFT = 'The other player left. Back to playing the computer.';
+
+  function attach(c) {
     conn = c;
+    lastHeard = Date.now();
     c.on('open', () => {
+      if (conn !== c) return;
+      lastHeard = Date.now();
+      const send = (msg) => { if (c.open) c.send(msg); };
+      const again = !!P.online;
       state = 'connected';
-      P.startOnline(role, (msg) => { if (c.open) c.send(msg); });
+      if (again) P.resumeOnline(send);
+      else {
+        P.startOnline(role, send);
+        clearInterval(beatTimer);
+        beatTimer = setInterval(beat, timing.beat);
+      }
       $('.me-team').textContent = role === 'host' ? 'blue' : 'red';
       $('.them-team').textContent = role === 'host' ? 'red' : 'blue';
-      show('connected', role === 'host' ? 'Your friend joined!' : 'Connected!');
+      show('connected', again ? 'Reconnected!' : role === 'host' ? 'Your friend joined!' : 'Connected!');
       setTimeout(() => dialog.open && dialog.close(), 1600);
     });
-    c.on('data', (msg) => P.receive(msg));
-    c.on('close', () => { if (conn === c) teardown('The other player left. Back to playing the computer.'); });
-    c.on('error', () => { if (conn === c) teardown('The connection failed.'); });
+    c.on('data', (msg) => {
+      if (conn !== c) return;
+      lastHeard = Date.now();
+      if (msg?.t === 'bye') teardown(LEFT);
+      else if (msg?.t !== 'ping') P.receive(msg);
+    });
+    c.on('close', () => { if (conn === c) lost(); });
+    c.on('error', () => { if (conn === c) lost(); });
   }
 
-  async function host(attempt = 0) {
-    state = 'hosting';
-    show('idle', 'Setting up…');
-    try { await loadPeer(); } catch (e) { return teardown(e.message); }
-    code = randomCode();
+  /** The link to the other phone is gone. */
+  function lost() {
+    if (!P.online) { teardown('The connection failed.'); return; }
+    const c = conn;
+    conn = null;
+    try { c?.close(); } catch (e) { /* already closed */ }
+    if (state === 'reconnecting') return;
+    state = 'reconnecting';
+    lostAt = Date.now();
+    attemptAt = 0;
+    P.pauseOnline();
+    show('connected', 'Connection lost. Reconnecting…', true);
+  }
+
+  /** Runs every couple of seconds once a match has started. */
+  function beat() {
+    const now = Date.now();
+    if (state === 'connected') {
+      if (now - lastHeard > timing.silent) lost();
+      else if (conn?.open) conn.send({ t: 'ping' });
+    }
+    if (state === 'reconnecting' && now - lostAt > timing.giveUp) {
+      teardown('Could not reconnect. Back to playing the computer.');
+    } else if (role === 'host') {
+      keepListed();
+    } else if (state === 'reconnecting' && now - attemptAt >= timing.retry) {
+      attemptAt = now;
+      callBack();
+    }
+  }
+
+  /** Host: stay findable under the match code, so the friend can call (back). */
+  function keepListed() {
+    if (!peer || peer.destroyed) openHostPeer();
+    else if (peer.disconnected) peer.reconnect();
+  }
+
+  /** Guest: a fresh try at the host, dropping whatever was left of the last one. */
+  function callBack() {
+    const [c, p] = [conn, peer];
+    conn = null;
+    try { c?.close(); p?.destroy(); } catch (e) { /* already closed */ }
+    peer = new window.Peer();
+    const mine = peer;
+    mine.on('open', () => { if (peer === mine) call(); });
+    // Not reachable yet: the next try comes from beat().
+    mine.on('error', () => {});
+  }
+
+  /** Guest: connects to the host's code. */
+  function call() {
+    attach(peer.connect(PREFIX + code, { reliable: true, metadata: { token } }));
+  }
+
+  function openHostPeer(attempt = 0) {
     peer = new window.Peer(PREFIX + code);
-    peer.on('open', () => {
+    const mine = peer;
+    mine.on('open', () => {
+      if (peer !== mine || state !== 'hosting') return;
       $('.code').textContent = code;
       show('share', '');
     });
-    peer.on('connection', (c) => {
-      if (conn) { c.on('open', () => c.close()); return; } // one friend at a time
-      attach(c, 'host');
+    mine.on('connection', (c) => {
+      if (peer !== mine) return;
+      const caller = c.metadata?.token || '';
+      // One friend at a time, but the same friend may call again after a drop.
+      if (P.online ? caller !== token : !!conn) { c.on('open', () => c.close()); return; }
+      token = caller;
+      const old = conn;
+      if (old) { lost(); }
+      attach(c);
     });
-    peer.on('disconnected', () => { if (state === 'hosting') peer.reconnect(); });
-    peer.on('error', (err) => {
-      if (err.type === 'unavailable-id' && attempt < 4) {
-        peer.destroy();
-        host(attempt + 1);
-      } else teardown(NO_SERVICE);
+    mine.on('error', (err) => {
+      if (peer !== mine) return;
+      // Code already taken while still setting up: pick another one.
+      if (err.type === 'unavailable-id' && !$('.code').textContent && attempt < 4) {
+        mine.destroy();
+        code = randomCode();
+        openHostPeer(attempt + 1);
+      } else if (!$('.code').textContent) teardown(NO_SERVICE);
+      // Otherwise we only lost touch with the matchmaking service, which the match
+      // does not need; keepListed() gets us back on it.
     });
+  }
+
+  async function host() {
+    state = 'hosting';
+    role = 'host';
+    token = '';
+    $('.code').textContent = '';
+    show('idle', 'Setting up…');
+    try { await loadPeer(); } catch (e) { return teardown(e.message); }
+    code = randomCode();
+    openHostPeer();
+    clearInterval(beatTimer);
+    beatTimer = setInterval(beat, timing.beat);
   }
 
   async function join(raw) {
     const wanted = String(raw).trim().toUpperCase();
     if (wanted.length !== CODE_LENGTH) { show('idle', `The code has ${CODE_LENGTH} characters.`); return; }
     state = 'joining';
+    role = 'guest';
+    code = wanted;
+    token = randomCode() + randomCode();
     show('idle', 'Connecting…');
     try { await loadPeer(); } catch (e) { return teardown(e.message); }
     peer = new window.Peer();
-    peer.on('open', () => {
-      const c = peer.connect(PREFIX + wanted, { reliable: true });
-      attach(c, 'guest');
+    const mine = peer;
+    mine.on('open', () => {
+      if (peer !== mine || state !== 'joining') return;
+      call();
+      const c = conn;
       // Nobody answered: wrong code, or the host is gone.
       setTimeout(() => { if (state === 'joining' && conn === c) teardown(NO_MATCH); }, 12000);
     });
-    peer.on('error', (err) => {
+    mine.on('error', (err) => {
+      // Once the match is on, the matchmaking service is only needed to call back.
+      if (peer !== mine || P.online) return;
       teardown(err.type === 'peer-unavailable' ? NO_MATCH : NO_SERVICE);
     });
   }
@@ -202,7 +323,18 @@
     } else $('.copy-link').click();
   });
 
-  window.addEventListener('pagehide', () => { try { peer?.destroy(); } catch (e) { /* ignore */ } });
+  // Closing the page says goodbye; a page only put aside (persisted) keeps the match.
+  window.addEventListener('pagehide', (e) => {
+    if (e.persisted) return;
+    try { if (conn?.open) conn.send({ t: 'bye' }); peer?.destroy(); } catch (err) { /* ignore */ }
+  });
+  // Back from another app: don't count the time away as silence, and check at once.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !role) return;
+    if (state === 'connected') lastHeard = Date.now();
+    else if (state === 'reconnecting') { lostAt = Date.now(); attemptAt = 0; }
+    beat();
+  });
 
   // Opened from a friend's link: join straight away.
   const joinCode = new URLSearchParams(location.search).get('join');
@@ -212,6 +344,6 @@
     join(joinCode);
   }
 
-  // Test hook: the same connection, over a stand-in transport.
-  window.FootballOnline = { attach, show, get state() { return state; } };
+  // Test hook: the connection's state, and its timings.
+  window.FootballOnline = { timing, get state() { return state; } };
 })();
