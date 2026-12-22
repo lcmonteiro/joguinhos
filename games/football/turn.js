@@ -85,7 +85,9 @@
 
     face(run, before, dt);
 
-    return run.t >= run.end;
+    const over = run.t >= run.end;
+    if (over) F.match.zone = null; // the restart has been played
+    return over;
   }
 
   const towardsBall = (p) => Math.atan2(ball.y - p.y, ball.x - p.x);

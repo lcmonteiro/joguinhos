@@ -28,6 +28,7 @@
     ballPlan: null,              // { x, y } or null: a pass or shot
     selected: null,              // a player, 'ball' or null
     throwIn: null,               // the player about to take a throw-in, ball on his head
+    zone: null,                  // { x, y, team }: for a restart turn, only `team` may come near
     run: null,                   // the turn being played out (see turn.js)
     // The team you control: blue ('home') alone or as the host of an online match,
     // red ('away') as the guest of one.
@@ -57,6 +58,12 @@
 
   function playerOk(p, x, y) {
     if (!onPitch(x, y, R)) return false;
+    // Around a restart opponents can't come in (one already inside may only move away).
+    const { zone } = match;
+    if (zone && p.team !== zone.team) {
+      const d = Math.hypot(x - zone.x, y - zone.y);
+      if (d < BACK_OFF && d < dist(p, zone)) return false;
+    }
     if (p.keeper) {
       const inX = p.team === 'home' ? x <= FIELD.left + BOX - R : x >= FIELD.right - BOX + R;
       if (!inX || Math.abs(y - FIELD.cy) > BOX - R) return false;
@@ -151,6 +158,7 @@
   function kickoff(team) {
     players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; delete p.heading; });
     match.throwIn = null;
+    match.zone = null;
     ball.z = 0;
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
@@ -171,6 +179,7 @@
   function restart(team) {
     ball.z = 0;
     match.throwIn = null;
+    match.zone = null;           // everybody has to be able to step away first
     const sideLine = (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B)
       && ball.x >= FIELD.left - B && ball.x <= FIELD.right + B;
     const ownEnd = team === 'home' ? ball.x < FIELD.left - B : ball.x > FIELD.right + B;
@@ -213,6 +222,7 @@
       });
       if (spot) { p.x = spot.x; p.y = spot.y; }
     }
+    match.zone = { x: ball.x, y: ball.y, team };
     // A thrower looks square off the line; anybody else looks at the ball.
     taker.heading = sideLine
       ? (taker.y < FIELD.cy ? Math.PI / 2 : -Math.PI / 2)
@@ -220,7 +230,7 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS },
+    constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, BACK_OFF },
     match, other, holder, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, straightThrow, clearPlans, kickoff, ballIsOut, restart,
   };

@@ -126,7 +126,27 @@
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
 
+  /** The circle the other team has to stay out of while a restart is taken. */
+  function drawZone() {
+    const { zone } = F.match;
+    if (!zone) return;
+    const ctx = S.ctx;
+    const color = S.theme()[F.other(zone.team)].line;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
+    ctx.clip();
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    S.circle(zone.x, zone.y, F.constants.BACK_OFF);
+    ctx.globalAlpha = 0.08; ctx.fill();
+    ctx.globalAlpha = 0.6; ctx.stroke();
+    ctx.restore();
+  }
+
   hooks.under = function () {
+    drawZone();
     const { phase, selected, plans, ballPlan, me } = F.match;
     if (phase !== 'plan') return;
     const ctx = S.ctx;
