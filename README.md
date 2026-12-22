@@ -53,7 +53,7 @@ You are blue (top) and attack the bottom goal. Each turn has two parts:
 1. **Plan.** Tap one of your players, then tap where he should go (or drag him there). A dashed line shows the route and a ring shows how far he can get in one turn. If your team has the ball, tap the ball in the same way to plan a pass or a shot. Tap a planned spot to cancel it, and tap a selected player again to let go.
 2. **Go.** Press **Go ▶** and all moves, yours and the computer's, play out at the same time. Players that are not given a move stay where they are.
 
-Nobody can go through another player, and neither can the ball. A route that is in the way is cut short and drawn in red, and a move that runs into a player while it plays out stops there. A pass to a team-mate ends at him; a shot can be saved by a player or the keeper. The ball is loose when no player is close to it, and the nearest player has it. The movement and collision maths is in `shared/physics/`.
+A player can run any path. Whoever is in the way is pressed aside, shoulder to shoulder, and pushes back, which bends and slows the run; players never overlap. The ball can't go through a player: a pass that is in the way is cut short and drawn in red. A pass to a team-mate ends at him; a shot can be saved by a player or the keeper. The ball is loose when no player is close to it, and the nearest player has it. The movement and collision maths is in `shared/physics/`.
 
 ## Football board themes
 
@@ -73,6 +73,7 @@ Plain scripts loaded in this order from `games/football/index.html`; they share 
 | `rules.js` | Match state, move and kick limits, possession, plans, kick-off |
 | `dribble.js` | Dribbling in touches and stealing |
 | `magnet.js` | The pull of the ball on nearby players |
+| `jostle.js` | Pushing and pressure when players meet |
 | `turn.js` | Plays a turn out in fixed steps and spots goals (passes and shots move here) |
 | `bot.js` | The computer opponent |
 | `controls.js` | Scoreboard and Go button |

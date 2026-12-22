@@ -2,11 +2,10 @@
   // The pull of the ball. A player who is near the ball, or whose run takes him
   // near it, is drawn towards it to win it. While somebody has the ball only his
   // opponents feel it, and the player who has just passed or shot never does.
-  // Players still can't go through each other.
   const F = window.Football;
-  const { dist, firstHit } = window.Physics;
+  const { dist } = window.Physics;
   const { players, ball } = window.FootballScene.scene;
-  const { GAP, CONTACT } = F.constants;
+  const { CONTACT } = F.constants;
 
   const PULL_RANGE = 70;         // the ball pulls players this close to it
   const PULL_SPEED = 160;        // how fast it pulls a player right next to it (per second)
@@ -20,16 +19,12 @@
       if (p === passer || (owner && p.team === owner.team)) continue;
       const d = dist(p, ball);
       if (d > PULL_RANGE || d <= CONTACT + 1) continue;
-      const drawn = run.drawn.get(p) || { x: 0, y: 0, used: 0 };
+      const used = run.pulled.get(p) || 0;
       // Stronger the closer he is.
-      const step = Math.min(PULL_SPEED * (1.5 - d / PULL_RANGE) * dt, d - (CONTACT + 1), PULL_MAX - drawn.used);
+      const step = Math.min(PULL_SPEED * (1.5 - d / PULL_RANGE) * dt, d - (CONTACT + 1), PULL_MAX - used);
       if (step <= 0) continue;
-      const dx = ((ball.x - p.x) / d) * step;
-      const dy = ((ball.y - p.y) / d) * step;
-      if (!F.playerOk(p, p.x + dx, p.y + dy) || firstHit(p, p.x + dx, p.y + dy, players, GAP)) continue;
-      p.x += dx;
-      p.y += dy;
-      run.drawn.set(p, { x: drawn.x + dx, y: drawn.y + dy, used: drawn.used + step });
+      F.jostle.shift(run, p, ((ball.x - p.x) / d) * step, ((ball.y - p.y) / d) * step);
+      run.pulled.set(p, used + step);
     }
   }
 

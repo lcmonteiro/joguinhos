@@ -18,11 +18,11 @@
   /** The dribble of player p for the rest of his move, or null when he is not going anywhere. */
   function start(run, p, after = 0) {
     const m = run.moves.find((mv) => mv.p === p);
-    if (!m || m.stopped) return null;
+    if (!m) return null;
     const total = Math.hypot(m.tx - p.x, m.ty - p.y);
     if (total < 8) return null;
     return {
-      p, m, total,
+      p, total,
       x: p.x, y: p.y,                                    // where he started dribbling
       touches: Math.max(1, Math.round(total / TOUCH_EVERY)),
       from: Math.atan2(ball.y - p.y, ball.x - p.x),      // where the ball is around him
@@ -35,8 +35,6 @@
   function move(run) {
     const d = run.dribble;
     const p = d.p;
-    // A player who is stopped leaves the ball where it is.
-    if (d.m.stopped) { run.dribble = null; return; }
     const done = Math.min(1, Math.hypot(p.x - d.x, p.y - d.y) / d.total);
     const phaseOfTouch = done >= 0.999 ? 0 : (done * d.touches) % 1;
     // A quick push away, then he closes in on it again.

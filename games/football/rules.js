@@ -51,23 +51,17 @@
 
   /**
    * Limits a wish "player p goes to (tx, ty)" to what is allowed: at most MAX_MOVE
-   * away, inside the pitch, and stopping before any other player in the way (and
-   * before a spot a team-mate already plans to go to).
+   * away and inside the pitch. Other players don't limit it: he may try any path,
+   * and pushes past whoever he meets (jostle.js).
    * Returns { x, y, blocked } or null when the player would not move.
    */
   function limitPlayer(p, tx, ty) {
-    const spots = [];
-    for (const [q, plan] of match.plans) {
-      if (q !== p && q.team === p.team) spots.push({ x: plan.x, y: plan.y, r: R });
-    }
     const end = sweep(p, tx, ty, {
-      obstacles: [...players, ...spots],
-      gap: GAP,
       maxDistance: MAX_MOVE,
       inside: (x, y) => playerOk(p, x, y),
     });
     if (end.moved < 3) return null;
-    return { x: end.x, y: end.y, blocked: !!end.hit };
+    return { x: end.x, y: end.y, blocked: false };
   }
 
   function ballOk(x, y) {

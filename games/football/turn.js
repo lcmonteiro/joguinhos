@@ -20,8 +20,9 @@
       t: 0,
       clock: 0,
       dribble: null,
-      drawn: new Map(),        // how far the ball has pulled each player off his plan (magnet.js)
-      moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y, stopped: false })),
+      off: new Map(),          // how far each player has been moved off his planned line (jostle.js)
+      pulled: new Map(),       // how much of that the ball has pulled him (magnet.js)
+      moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y })),
       ball: ballPlan && { passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
     };
     // A player on the ball takes it with him, unless a pass or shot was planned.
@@ -37,19 +38,17 @@
     const s = smoothstep(run.t / TURN_SECONDS);
     const before = players.map((p) => ({ x: p.x, y: p.y }));
 
-    for (const m of run.moves) {
-      if (m.stopped) continue;
-      const drawn = run.drawn.get(m.p);
-      const x = lerp(m.sx, m.tx, s) + (drawn?.x || 0);
-      const y = lerp(m.sy, m.ty, s) + (drawn?.y || 0);
-      if (drawn && !F.playerOk(m.p, x, y)) continue;
-      // A player stops when a step would bring him into another player.
-      if (firstHit(m.p, x, y, players, GAP)) m.stopped = true;
-      else { m.p.x = x; m.p.y = y; }
+    for (const { p, sx, sy, tx, ty } of run.moves) {
+      // Where his run has him now, carried on from wherever he has been pushed or pulled.
+      const off = run.off.get(p) || { x: 0, y: 0 };
+      const x = lerp(sx, tx, s) + off.x;
+      const y = lerp(sy, ty, s) + off.y;
+      if (F.playerOk(p, x, y)) { p.x = x; p.y = y; }
     }
 
     F.magnet.pull(run, dt);
-    // Each arrow follows the path the player really took, pull included.
+    F.jostle.jostle(run, dt);
+    // Each arrow follows the path the player really took, pushes and pull included.
     players.forEach((p, i) => {
       const dx = p.x - before[i].x;
       const dy = p.y - before[i].y;

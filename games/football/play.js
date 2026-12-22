@@ -4,13 +4,15 @@
   // Each turn has two parts. Planning: you pick one of your players and choose
   // where he will go; if your team has the ball you can also pick the ball and
   // choose where it will go. Then you press Go: your plans and the other team's
-  // all play out at the same time. Nobody, and no ball, can go through a player.
+  // all play out at the same time. Players who meet push each
+  // other aside; the ball can't go through a player.
   // The movement and collision maths is in shared/physics/.
   //
   // Where things are:
   //   rules.js     limits, possession, plans, kick-off and the match state
   //   dribble.js   dribbling and stealing
   //   magnet.js    the pull of the ball on nearby players
+  //   jostle.js    pushing and pressure between players
   //   turn.js      playing a turn out, step by step, and spotting goals
   //   bot.js       the computer opponent
   //   sync.js      the messages of an online match (online.js is the connection)
