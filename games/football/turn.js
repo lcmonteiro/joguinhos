@@ -92,7 +92,8 @@
 
   /**
    * Turns everybody a step towards where he should look: at the ball when it is
-   * drawing him, or when he has it and is standing; otherwise the way he is going
+   * drawing him, or when he has it and is standing, and a keeper without the ball
+   * always (he steps sideways or back watching it); otherwise the way he is going
    * (which, on the ball, is where dribble.js then puts it: in front of him).
    */
   function face(run, before, dt) {
@@ -102,7 +103,7 @@
       const dy = p.y - before[i].y;
       const moved = Math.hypot(dx, dy) > 0.05;
       let want;
-      if (run.attracted.has(p) || (p === owner && !moved)) want = towardsBall(p);
+      if (run.attracted.has(p) || (p === owner && !moved) || (p.keeper && p !== owner)) want = towardsBall(p);
       else if (moved) want = Math.atan2(dy, dx);
       else return;
       const from = headingOf(p);
@@ -110,11 +111,12 @@
     });
   }
 
-  /** Whoever has the ball now looks straight at it, so it is in front of him. */
+  /** Whoever has the ball now looks straight at it, so it is in front of him; so do the keepers. */
   function faceBall() {
     const owner = F.holder();
     // A thrower has it on his head, and keeps facing straight in.
     if (owner && owner !== F.match.throwIn) owner.heading = towardsBall(owner);
+    for (const p of players) if (p.keeper && p !== owner) p.heading = towardsBall(p);
   }
 
   /** A ball a player ended up on top of is pushed out beside him, the way he was heading. */

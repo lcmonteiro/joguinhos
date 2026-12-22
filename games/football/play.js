@@ -41,6 +41,7 @@
   function resumeAfter(pause, place) {
     pauseTimer = setTimeout(() => {
       place();
+      Turn.faceBall();
       match.phase = 'plan';
       match.turn += 1;
       controls.update();

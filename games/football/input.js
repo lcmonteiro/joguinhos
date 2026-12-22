@@ -8,8 +8,10 @@
   const { MAX_MOVE, MAX_KICK } = F.constants;
   const { setPlayerPlan, setBallPlan } = F;
 
-  // While planning, a player's arrow points along his planned path.
+  // While planning, a player's arrow points along his planned path. A keeper without
+  // the ball keeps his on the ball, however he is going to move.
   hooks.aim = (p) => {
+    if (p.keeper && F.holder() !== p) return undefined;
     const plan = F.match.phase === 'plan' && F.match.plans.get(p);
     return plan ? Math.atan2(plan.y - p.y, plan.x - p.x) : undefined;
   };
