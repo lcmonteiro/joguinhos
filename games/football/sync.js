@@ -47,15 +47,39 @@
   }
 
   /** What the guest needs to show the same match: where everything is, the score and the turn. */
-  function sendState(scorer = null) {
+  function sendState(scorer = null, resumed = false) {
     if (match.online?.role !== 'host') return;
     const { score, turn, phase } = match;
     match.online.send({
       t: 'state',
       pos: players.map((p) => [p.x, p.y]),
       ball: [ball.x, ball.y],
-      score, turn, phase, scorer,
+      score, turn, phase, scorer, resumed,
     });
+  }
+
+  /** The link dropped: keep the match as it is and hold Go until it is back. */
+  function pause() {
+    if (!match.online) return;
+    match.offline = true;
+    match.locked = true;
+    F.controls.update();
+  }
+
+  /**
+   * The link is back; send(msg) now delivers over the new one. Anything said about
+   * this turn may have been lost, so both press Go again, and the host sends the
+   * match as it stands.
+   */
+  function resume(send) {
+    if (!match.online) return;
+    match.online.send = send;
+    match.offline = false;
+    match.locked = false;
+    reset();
+    F.controls.update();
+    S.drawScene();
+    sendState(null, true);
   }
 
   /** Guest: take the host's result. */
@@ -63,6 +87,8 @@
     msg.pos.forEach(([x, y], i) => { players[i].x = x; players[i].y = y; });
     ball.x = msg.ball[0]; ball.y = msg.ball[1];
     ball.z = 0;
+    // Back after a drop on the same turn: what you had planned still stands.
+    const keepPlans = msg.resumed && msg.turn === match.turn && match.phase === 'plan';
     match.score.home = msg.score.home; match.score.away = msg.score.away;
     match.turn = msg.turn;
     // The restart after a goal: arrows point up the pitch again, as at the host.
@@ -70,7 +96,7 @@
     match.phase = msg.phase;
     match.run = null;
     if (msg.phase === 'plan') {
-      F.clearPlans();
+      if (!keepPlans) F.clearPlans();
       match.locked = false;
       hostHold = false;
       match.selected = null;
@@ -132,5 +158,5 @@
     S.drawScene();
   }
 
-  F.sync = { start, stop, receive, ready, sendState, friendReady, reset };
+  F.sync = { start, stop, pause, resume, receive, ready, sendState, friendReady, reset };
 })();

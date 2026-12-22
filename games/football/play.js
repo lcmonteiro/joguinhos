@@ -140,6 +140,7 @@
     match.selected = null;
     match.run = null;
     match.locked = false;
+    match.offline = false;
     sync.reset();
     match.score.home = 0; match.score.away = 0;
     match.turn = 1;
@@ -160,7 +161,7 @@
   window.FootballPlay = {
     go, playInstant, step,
     pick: F.input.pick, holder: F.holder,
-    startOnline: sync.start, stopOnline: sync.stop, receive: sync.receive,
+    startOnline: sync.start, stopOnline: sync.stop, pauseOnline: sync.pause, resumeOnline: sync.resume, receive: sync.receive,
     get online() { return match.online; },
     setPlayerPlan: F.setPlayerPlan, setBallPlan: F.setBallPlan,
     limitPlayer: F.limitPlayer, limitBall: F.limitBall, planCpu: F.bot.plan,
