@@ -6,7 +6,7 @@
   const { FIELD, scene } = S;
   const { players, ball } = scene;
   const { MAX_KICK, CONTACT } = F.constants;
-  const { holder, spotOf, limitPlayer, limitBall, setPlayerPlan, setBallPlan } = F;
+  const { holder, spotOf, limitPlayer, firstStop, setPlayerPlan, setBallPlan } = F;
 
   const CPU = 'away';
 
@@ -39,7 +39,7 @@
           if (r === owner || r.x > owner.x - 40) continue;
           const spot = limitPlayer(r, r.x - 60, r.y + (goalY - r.y) * 0.3);
           const dest = spot || { x: r.x, y: r.y };
-          const path = limitBall(dest.x, dest.y);
+          const path = firstStop(dest.x, dest.y);
           if (path && dist(path, dest) < CONTACT + 8 && (!pass || dest.x < pass.dest.x)) pass = { r, dest, spot };
         }
         if (pass) {

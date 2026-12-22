@@ -53,7 +53,7 @@ You are blue (top) and attack the bottom goal. Each turn has two parts:
 1. **Plan.** Drag one of your players to where he should go. A dashed line shows the route, and while you drag a ring shows how far he can get in one turn. If your team has the ball, drag the ball in the same way to plan a pass or a shot. Drag a planned spot to change it, and touch the player (or ball) where it is now to cancel.
 2. **Go.** Press **Go ▶** and all moves, yours and the computer's, play out at the same time. Players that are not given a move stay where they are.
 
-A player can run any path. Whoever is in the way is pressed aside, shoulder to shoulder, and pushes back, which bends and slows the run; players never overlap. The ball can't go through a player: a pass that is in the way is cut short and drawn in red. A pass to a team-mate ends at him; a shot can be saved by a player or the keeper. The ball is loose when no player is close to it, and the nearest player has it. The movement and collision maths is in `shared/physics/`.
+A player can run any path. Whoever is in the way is pressed aside, shoulder to shoulder, and pushes back, which bends and slows the run; players never overlap. A pass or shot can be drawn anywhere, but the ball stops at a player it meets on the way. A pass to a team-mate ends at him; a shot can be saved by a player or the keeper. The ball is loose when no player is close to it, and the nearest player has it. The movement and collision maths is in `shared/physics/`.
 
 ## Football board themes
 

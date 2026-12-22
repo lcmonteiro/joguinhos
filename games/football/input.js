@@ -144,12 +144,12 @@
     }
 
     for (const [p, plan] of plans) {
-      const color = plan.blocked ? th.blockedLine : th[p.team].line;
+      const color = th[p.team].line;
       path(ctx, p, plan, color);
       ghost(ctx, plan.x, plan.y, R, color, th[p.team].fill, p.number);
     }
     if (ballPlan) {
-      const color = ballPlan.blocked ? th.blockedLine : th.ball.line;
+      const color = th.ball.line;
       path(ctx, ball, ballPlan, color);
       ghost(ctx, ballPlan.x, ballPlan.y, B, color, th.ball.fill);
     }

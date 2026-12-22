@@ -21,8 +21,8 @@
     phase: 'plan',               // 'plan' | 'run' | 'goal'
     turn: 1,                     // which turn of the match is being planned
     score: { home: 0, away: 0 },
-    plans: new Map(),            // player -> { x, y, blocked }
-    ballPlan: null,              // { x, y, blocked } or null: a pass or shot
+    plans: new Map(),            // player -> { x, y }
+    ballPlan: null,              // { x, y } or null: a pass or shot
     selected: null,              // a player, 'ball' or null
     run: null,                   // the turn being played out (see turn.js)
     // The team you control: blue ('home') alone or as the host of an online match,
@@ -53,7 +53,7 @@
    * Limits a wish "player p goes to (tx, ty)" to what is allowed: at most MAX_MOVE
    * away and inside the pitch. Other players don't limit it: he may try any path,
    * and pushes past whoever he meets (jostle.js).
-   * Returns { x, y, blocked } or null when the player would not move.
+   * Returns { x, y } or null when the player would not move.
    */
   function limitPlayer(p, tx, ty) {
     const end = sweep(p, tx, ty, {
@@ -61,7 +61,7 @@
       inside: (x, y) => playerOk(p, x, y),
     });
     if (end.moved < 3) return null;
-    return { x: end.x, y: end.y, blocked: false };
+    return { x: end.x, y: end.y };
   }
 
   function ballOk(x, y) {
@@ -71,16 +71,23 @@
       && x >= FIELD.left - GOAL_DEPTH + B && x <= FIELD.right + GOAL_DEPTH - B;
   }
 
+  /** How far the ball gets towards (tx, ty): at most MAX_KICK, inside the pitch or the goal. */
+  function sweepBall(tx, ty, obstacles) {
+    const end = sweep(ball, tx, ty, { obstacles, maxDistance: MAX_KICK, inside: ballOk });
+    return end.moved < 3 ? null : { x: end.x, y: end.y };
+  }
+
   /**
-   * Limits a wish "the ball goes to (tx, ty)": at most MAX_KICK away, inside the
-   * pitch (or the goal) and stopping when it meets a player. The player on the ball
-   * does not block it: he can play it in any direction, behind him too.
+   * Limits a wish "the ball goes to (tx, ty)". Players don't limit the path that
+   * can be planned; one who is in the way when it plays out stops the ball (turn.js).
+   * Returns { x, y } or null when the ball would not move.
    */
-  function limitBall(tx, ty) {
+  const limitBall = (tx, ty) => sweepBall(tx, ty, []);
+
+  /** Where the ball would be stopped on its way to (tx, ty), with everybody standing still. */
+  function firstStop(tx, ty) {
     const passer = holder();
-    const end = sweep(ball, tx, ty, { obstacles: players.filter((p) => p !== passer), maxDistance: MAX_KICK, inside: ballOk });
-    if (end.moved < 3) return null;
-    return { x: end.x, y: end.y, blocked: !!end.hit };
+    return sweepBall(tx, ty, players.filter((p) => p !== passer));
   }
 
   function setPlayerPlan(p, x, y) {
@@ -115,6 +122,6 @@
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS },
     match, other, holder, spotOf,
-    ballOk, playerOk, limitPlayer, limitBall, setPlayerPlan, setBallPlan, clearPlans, kickoff,
+    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, clearPlans, kickoff,
   };
 })();
