@@ -41,7 +41,9 @@
     const push = phaseOfTouch < 0.35 ? Math.sin((phaseOfTouch / 0.35) * (Math.PI / 2)) : (1 - phaseOfTouch) / 0.65;
     // The first touch also brings the ball round in front of him.
     const turned = Math.min(1, done * d.touches * 3);
-    const swing = Math.atan2(Math.sin(d.to - d.from), Math.cos(d.to - d.from));
+    // In front of him: the way he is facing right now.
+    const to = p.heading ?? d.to;
+    const swing = Math.atan2(Math.sin(to - d.from), Math.cos(to - d.from));
     const angle = d.from + swing * turned;
     const reach = lerp(d.reach, CONTACT + 1, turned) + TOUCH_REACH * push;
     let x = p.x + Math.cos(angle) * reach;

@@ -35,6 +35,7 @@
 
   function finishTurn() {
     Turn.nudgeBall(match.run);
+    Turn.faceBall();
     match.run = null;
     match.turn += 1;
     match.phase = 'plan';

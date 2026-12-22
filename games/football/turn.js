@@ -11,6 +11,7 @@
 
   const TURN_SECONDS = 1.4;      // how long the moves take to play out
   const TICK = 1 / 120;          // fixed simulation step, so every screen plays a turn the same way
+  const TURN_RATE = 14;          // how fast a player turns (radians per second)
 
   /** Turns the current plans into a turn ready to be played, and clears them. */
   function create() {
@@ -22,6 +23,7 @@
       dribble: null,
       off: new Map(),          // how far each player has been moved off his planned line (jostle.js)
       pulled: new Map(),       // how much of that the ball has pulled him (magnet.js)
+      attracted: new Set(),    // the players the ball is drawing right now
       moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y })),
       ball: ballPlan && { passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
     };
@@ -48,12 +50,6 @@
 
     F.magnet.pull(run, dt);
     F.jostle.jostle(run, dt);
-    // Each arrow follows the path the player really took, pushes and pull included.
-    players.forEach((p, i) => {
-      const dx = p.x - before[i].x;
-      const dy = p.y - before[i].y;
-      if (Math.hypot(dx, dy) > 0.05) p.heading = Math.atan2(dy, dx);
-    });
     if (run.dribble) F.dribble.move(run);
 
     const b = run.ball;
@@ -71,7 +67,40 @@
       if (winner && winner !== b?.passer) run.dribble = F.dribble.start(run, winner);
     }
 
+    face(run, before, dt);
+
     return run.t >= TURN_SECONDS;
+  }
+
+  /** The angle p's arrow points to: where he last turned, else the way his team attacks. */
+  const headingOf = (p) => p.heading ?? (p.team === 'home' ? 0 : Math.PI);
+  const towardsBall = (p) => Math.atan2(ball.y - p.y, ball.x - p.x);
+
+  /**
+   * Turns everybody a step towards where he should look: at the ball when it is
+   * drawing him, or when he has it and is standing; otherwise the way he is going
+   * (which, on the ball, is where dribble.js then puts it: in front of him).
+   */
+  function face(run, before, dt) {
+    const owner = run.dribble?.p || F.holder();
+    players.forEach((p, i) => {
+      const dx = p.x - before[i].x;
+      const dy = p.y - before[i].y;
+      const moved = Math.hypot(dx, dy) > 0.05;
+      let want;
+      if (run.attracted.has(p) || (p === owner && !moved)) want = towardsBall(p);
+      else if (moved) want = Math.atan2(dy, dx);
+      else return;
+      const from = headingOf(p);
+      const swing = Math.atan2(Math.sin(want - from), Math.cos(want - from));
+      p.heading = from + Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, swing));
+    });
+  }
+
+  /** Whoever has the ball now looks straight at it, so it is in front of him. */
+  function faceBall() {
+    const owner = F.holder();
+    if (owner) owner.heading = towardsBall(owner);
   }
 
   /** A ball a player ended up on top of is pushed out beside him, the way he was heading. */
@@ -97,6 +126,6 @@
     return null;
   }
 
-  F.turn = { create, advance, nudgeBall, goalScoredBy, TICK, TURN_SECONDS };
+  F.turn = { create, advance, nudgeBall, faceBall, goalScoredBy, TICK, TURN_SECONDS };
   F.constants.TURN_SECONDS = TURN_SECONDS;
 })();

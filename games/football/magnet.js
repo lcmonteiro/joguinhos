@@ -15,10 +15,13 @@
   function pull(run, dt) {
     const owner = run.dribble ? run.dribble.p : F.holder();
     const passer = run.ball?.passer;
+    run.attracted.clear();
     for (const p of players) {
       if (p === passer || (owner && p.team === owner.team)) continue;
       const d = dist(p, ball);
-      if (d > PULL_RANGE || d <= CONTACT + 1) continue;
+      if (d > PULL_RANGE) continue;
+      run.attracted.add(p);
+      if (d <= CONTACT + 1) continue;
       const used = run.pulled.get(p) || 0;
       // Stronger the closer he is.
       const step = Math.min(PULL_SPEED * (1.5 - d / PULL_RANGE) * dt, d - (CONTACT + 1), PULL_MAX - used);
