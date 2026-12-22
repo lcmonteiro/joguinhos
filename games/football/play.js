@@ -6,20 +6,10 @@
   // choose where it will go. Then you press Go: your plans and the other team's
   // all play out at the same time. Players who meet push each
   // other aside; the ball can't go through a player.
-  // The movement and collision maths is in shared/physics/.
   //
-  // Where things are:
-  //   rules.js     limits, possession, plans, kick-off and the match state
-  //   dribble.js   dribbling and stealing
-  //   magnet.js    the pull of the ball on nearby players
-  //   jostle.js    pushing and pressure between players
-  //   bounce.js    the ball popping up and flying in a parabola
-  //   turn.js      playing a turn out, step by step, and spotting goals
-  //   bot.js       the computer opponent
-  //   sync.js      the messages of an online match (online.js is the connection)
-  //   controls.js  scoreboard and Go button
-  //   input.js     planning by touch and drawing the plans
-  //   play.js      this file: Go, the turn, goals and restarts
+  // This file is Go, the turn, goals and restarts. The other parts are listed
+  // under "Football code" in the README; the movement and collision maths is in
+  // shared/physics/.
   const F = window.Football;
   const S = window.FootballScene;
   const match = F.match;
@@ -46,6 +36,16 @@
     sync.sendState();
   }
 
+  /** After the pause of a goal or a ball out: `place` puts everybody back and the next turn starts. */
+  function resume(place) {
+    place();
+    match.phase = 'plan';
+    match.turn += 1;
+    controls.update();
+    S.drawScene();
+    sync.sendState();
+  }
+
   /** The ball went out: a short pause, then the other team restarts near the spot. */
   function out(team) {
     match.run = null;
@@ -55,12 +55,7 @@
     setTimeout(() => {
       // Someone may have left or restarted the match during the pause.
       if (match.phase !== 'out') return;
-      F.restart(team);
-      match.phase = 'plan';
-      match.turn += 1;
-      controls.update();
-      S.drawScene();
-      sync.sendState();
+      resume(() => F.restart(team));
     }, OUT_PAUSE);
   }
 
@@ -71,15 +66,10 @@
     controls.update();
     controls.showScorer(team);
     sync.sendState(team);
-    setTimeout(() => {
+    setTimeout(() => resume(() => {
       F.kickoff(F.other(team));
-      match.phase = 'plan';
-      match.turn += 1;
       controls.showScorer(null);
-      controls.update();
-      S.drawScene();
-      sync.sendState();
-    }, GOAL_PAUSE);
+    }), GOAL_PAUSE);
   }
 
   /** Steps the turn by dt and redraws. Returns true when the turn is over. */

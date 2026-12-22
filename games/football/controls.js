@@ -49,7 +49,6 @@
       : friendReady ? 'Ready ✓' : 'Friend';
     const status = bar.querySelector('.net-status');
     status.hidden = !online;
-    status.className = 'net-status' + (locked ? ' waiting' : friendReady ? ' ready' : '');
     status.textContent = !online ? ''
       : phase === 'run' ? 'Playing the turn…'
       : phase === 'goal' ? 'Goal!'
@@ -64,13 +63,14 @@
     goButton.classList.toggle('goal', phase === 'goal');
     goButton.classList.toggle('running', phase === 'run' || phase === 'out');
     goButton.classList.toggle('waiting', planning && locked);
-    goButton.querySelector('.label').textContent = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : locked ? 'Waiting…' : 'Go';
+    const label = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : locked ? 'Waiting…' : 'Go';
+    goButton.querySelector('.label').textContent = label;
     const badge = goButton.querySelector('.badge');
-    badge.hidden = !(planning && !locked && moves > 0);
+    badge.hidden = !goButton.classList.contains('ready');
     badge.textContent = moves;
     goButton.setAttribute('aria-label', planning
       ? (moves ? `Play ${moves} planned move${moves === 1 ? '' : 's'}` : 'Play the turn with no planned moves')
-      : goButton.querySelector('.label').textContent);
+      : label);
     if (phase !== 'run') goButton.style.setProperty('--progress', 0);
   }
 

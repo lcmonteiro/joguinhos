@@ -72,8 +72,8 @@ Plain scripts loaded in this order from `games/football/index.html`; they share 
 | `game.js` | Draws the pitch, players and ball |
 | `rules.js` | Match state, move and kick limits, possession, plans, kick-off |
 | `dribble.js` | Dribbling in touches and stealing |
-| `magnet.js` | The pull of the ball on nearby players |
 | `jostle.js` | Pushing and pressure when players meet |
+| `magnet.js` | The pull of the ball on nearby players |
 | `bounce.js` | The ball popping up and flying in a parabola |
 | `turn.js` | Plays a turn out in fixed steps and spots goals (passes and shots move here) |
 | `bot.js` | The computer opponent |

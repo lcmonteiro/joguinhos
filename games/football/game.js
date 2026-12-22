@@ -23,6 +23,10 @@
 
   // Home attacks to the right (+1), away attacks to the left (-1) in pitch space.
   const TEAMS = { home: { dir: 1 }, away: { dir: -1 } };
+  /** The end line a team defends. */
+  const ownLine = (team) => (TEAMS[team].dir > 0 ? FIELD.left : FIELD.right);
+  /** The angle a player's arrow points to: where he last turned, else the way his team attacks. */
+  const headingOf = (p) => p.heading ?? (TEAMS[p.team].dir > 0 ? 0 : Math.PI);
 
   const container = document.getElementById('game');
   const { canvas, ctx } = createCanvas(container, HEIGHT, WIDTH);
@@ -74,9 +78,16 @@
     ctx.lineWidth = width;
   }
 
+  /** Starts a new path with a full circle, ready to fill or stroke. */
+  function circle(x, y, r) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+  }
+
   function dot(x, y, r, color) {
     ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    circle(x, y, r);
+    ctx.fill();
   }
 
   /** The field: background, touch lines, centre circle, penalty and goal areas, corner arcs. */
@@ -91,7 +102,7 @@
     stroke(line, theme.fieldLineWidth);
     ctx.strokeRect(left, top, right - left, bottom - top);
     ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, bottom); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, 60, 0, Math.PI * 2); ctx.stroke();
+    circle(cx, cy, 60); ctx.stroke();
     dot(cx, cy, 3, line);
 
     for (const side of [-1, 1]) {
@@ -135,11 +146,9 @@
 
   /**
    * A player: a circle (a rounded square for the keeper) with an arrow on the rim
-   * showing where he is heading: the way of his planned move, else the way he last
-   * moved (p.heading), else the way his team attacks.
+   * showing where he is heading: the way of his planned move, else headingOf(p).
    */
   function drawPlayer(p) {
-    const { dir } = TEAMS[p.team];
     const colors = theme[p.team];
     const r = PLAYER_R;
     stroke(colors.line);
@@ -151,7 +160,7 @@
     ctx.stroke();
 
     // A small marker on the rim points the way he is heading.
-    const angle = hooks.aim(p) ?? p.heading ?? (dir > 0 ? 0 : Math.PI);
+    const angle = hooks.aim(p) ?? headingOf(p);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(angle);
@@ -196,7 +205,7 @@
     const r = BALL_R * (1 + z / 80);
     stroke(theme.ball.line);
     ctx.fillStyle = theme.ball.fill;
-    ctx.beginPath(); ctx.arc(x, b.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    circle(x, b.y, r); ctx.fill(); ctx.stroke();
     dot(x, b.y, (2.5 * r) / BALL_R, theme.ball.line);
   }
 
@@ -205,7 +214,7 @@
   // Starting line-up: a keeper and four outfield players per team.
   function lineup(team) {
     const { dir } = TEAMS[team];
-    const own = dir > 0 ? FIELD.left : FIELD.right;
+    const own = ownLine(team);
     const at = (number, dx, dy, keeper = false) => ({ team, number, keeper, r: PLAYER_R, x: own + dir * dx, y: FIELD.cy + dy });
     // Shirt numbers 1 to 5: the keeper is 1, then the two defenders, then the two forwards.
     return [
@@ -260,8 +269,8 @@
   window.Theme.onChange(() => { readTheme(); drawScene(); });
 
   window.FootballScene = {
-    WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, TEAMS,
-    canvas, ctx, scene, drawField, drawGoal, drawPlayer, drawBall, drawNumber, drawScene,
+    WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, TEAMS, ownLine, headingOf,
+    canvas, ctx, scene, circle, drawField, drawGoal, drawPlayer, drawBall, drawNumber, drawScene,
     readTheme, setTheme, theme: () => theme, hooks, toPitch, toClient,
   };
 })();
