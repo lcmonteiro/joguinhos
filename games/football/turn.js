@@ -56,7 +56,7 @@
       if (F.playerOk(p, x, y)) { p.x = x; p.y = y; }
     }
 
-    F.magnet.pull(run, dt);
+    F.magnet.pull(run, dt, before);
     // How fast everybody is coming, before the pushing and shoving.
     const velocity = new Map(players.map((p, i) => [p, { x: (p.x - before[i].x) / dt, y: (p.y - before[i].y) / dt }]));
     F.jostle.jostle(run, dt);
