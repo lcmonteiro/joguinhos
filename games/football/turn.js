@@ -16,7 +16,9 @@
 
   /** Turns the current plans into a turn ready to be played, and clears them. */
   function create() {
-    const { plans, ballPlan } = F.match;
+    const { plans } = F.match;
+    // A throw-in is always thrown: with no target it goes straight in.
+    const ballPlan = F.match.ballPlan || (F.match.throwIn ? F.straightThrow() : null);
     const owner = F.holder();
     const run = {
       t: 0,
@@ -34,6 +36,7 @@
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
     F.clearPlans();
+    F.match.throwIn = null;
     return run;
   }
 
@@ -110,7 +113,8 @@
   /** Whoever has the ball now looks straight at it, so it is in front of him. */
   function faceBall() {
     const owner = F.holder();
-    if (owner) owner.heading = towardsBall(owner);
+    // A thrower has it on his head, and keeps facing straight in.
+    if (owner && owner !== F.match.throwIn) owner.heading = towardsBall(owner);
   }
 
   /** A ball a player ended up on top of is pushed out beside him, the way he was heading. */

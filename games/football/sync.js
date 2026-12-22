@@ -54,6 +54,7 @@
       t: 'state',
       pos: players.map((p) => [p.x, p.y]),
       ball: [ball.x, ball.y],
+      throwIn: players.indexOf(match.throwIn), // -1 when there is none
       score, turn, phase, scorer, resumed,
     });
   }
@@ -95,6 +96,8 @@
     if (match.phase === 'goal' && msg.phase === 'plan') players.forEach((p) => delete p.heading);
     match.phase = msg.phase;
     match.run = null;
+    match.throwIn = players[msg.throwIn] || null;
+    if (match.throwIn) match.throwIn.heading = match.throwIn.y < S.FIELD.cy ? Math.PI / 2 : -Math.PI / 2;
     if (msg.phase === 'plan') {
       if (!keepPlans) F.clearPlans();
       match.locked = false;
