@@ -109,7 +109,7 @@
   // --- Kick-off -------------------------------------------------------------
 
   function kickoff(team) {
-    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; });
+    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; delete p.heading; });
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
     // The team kicking off starts with a forward next to the ball.

@@ -134,7 +134,11 @@
     ctx.strokeRect(x, y, GOAL_DEPTH, GOAL_HALF * 2);
   }
 
-  /** A player: a circle (a rounded square for the keeper) with an arrow showing the attack direction. */
+  /**
+   * A player: a circle (a rounded square for the keeper) with an arrow on the rim
+   * showing where he is heading: the way of his planned move, else the way he last
+   * moved (p.heading), else the way his team attacks.
+   */
   function drawPlayer(p) {
     const { dir } = TEAMS[p.team];
     const colors = theme[p.team];
@@ -147,16 +151,20 @@
     ctx.fill();
     ctx.stroke();
 
-    // A small marker on the rim points the way the team attacks.
+    // A small marker on the rim points the way he is heading.
+    const angle = hooks.aim(p) ?? p.heading ?? (dir > 0 ? 0 : Math.PI);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(angle);
     ctx.globalAlpha = theme.arrowOpacity;
     ctx.fillStyle = colors.line;
     ctx.beginPath();
-    ctx.moveTo(p.x + dir * (r + 5), p.y);
-    ctx.lineTo(p.x + dir * (r - 1), p.y - 5);
-    ctx.lineTo(p.x + dir * (r - 1), p.y + 5);
+    ctx.moveTo(r + 5, 0);
+    ctx.lineTo(r - 1, -5);
+    ctx.lineTo(r - 1, 5);
     ctx.closePath();
     ctx.fill();
-    ctx.globalAlpha = 1;
+    ctx.restore();
 
     drawNumber(p.number, p.x, p.y, colors.number);
   }
@@ -203,8 +211,9 @@
   };
 
   // Layers a game can draw on the board, in pitch coordinates: `under` is drawn
-  // after the field and goals, `over` after the players and ball.
-  const hooks = { under() {}, over() {} };
+  // after the field and goals, `over` after the players and ball. `aim` may give
+  // the angle a player's arrow should point to (or nothing).
+  const hooks = { under() {}, over() {}, aim() {} };
 
   /** Converts a pointer position (clientX, clientY) to pitch coordinates. */
   function toPitch(clientX, clientY) {

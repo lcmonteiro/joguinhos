@@ -35,6 +35,7 @@
     run.t = Math.min(run.t + dt, TURN_SECONDS);
     if (TURN_SECONDS - run.t < 1e-6) run.t = TURN_SECONDS; // adding up ticks can fall a hair short
     const s = smoothstep(run.t / TURN_SECONDS);
+    const before = players.map((p) => ({ x: p.x, y: p.y }));
 
     for (const m of run.moves) {
       if (m.stopped) continue;
@@ -48,6 +49,12 @@
     }
 
     F.magnet.pull(run, dt);
+    // Each arrow follows the path the player really took, pull included.
+    players.forEach((p, i) => {
+      const dx = p.x - before[i].x;
+      const dy = p.y - before[i].y;
+      if (Math.hypot(dx, dy) > 0.05) p.heading = Math.atan2(dy, dx);
+    });
     if (run.dribble) F.dribble.move(run);
 
     const b = run.ball;
