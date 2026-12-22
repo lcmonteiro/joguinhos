@@ -17,7 +17,7 @@
   // --- Picking and planning -------------------------------------------------
 
   // Drag a player (or the ball) to where he should go. Drag the planned spot to
-  // change it. Tap the player (or ball) where it is now to cancel its plan.
+  // change it. Touching the player (or ball) where it is now cancels its plan.
 
   /** Whichever of `candidates` ([thing, spot, radius]) is under a point, nearest first. */
   function nearestAt(pt, candidates) {
@@ -74,7 +74,10 @@
     if (!hit) return;
     drag = { hit, onGhost, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     F.match.selected = hit;
+    // Touching the piece itself drops its old path at once; a drag draws a new one.
+    if (!onGhost) clearPlan(hit);
     S.canvas.setPointerCapture?.(e.pointerId);
+    F.controls.update();
     S.drawScene();
   });
 
@@ -90,10 +93,6 @@
 
   function endDrag(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    // A tap (no drag) on the piece itself cancels its plan.
-    if (e.type === 'pointerup' && !drag.moved && !drag.onGhost && F.match.phase === 'plan' && !F.match.locked) {
-      clearPlan(drag.hit);
-    }
     drag = null;
     F.match.selected = null;
     F.controls.update();
