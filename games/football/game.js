@@ -55,7 +55,6 @@
       planOpacity: n('plan-opacity'),
       planWidth: n('plan-width'),
       selectLine: v('select-line'),
-      blockedLine: v('blocked-line'),
     };
     return theme;
   }

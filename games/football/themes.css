@@ -42,7 +42,6 @@
   --plan-opacity: 0.65;         /* planned paths and the spots they lead to */
   --plan-width: 2;
   --select-line: #111827;       /* ring around the selected player or ball */
-  --blocked-line: #dc2626;      /* a plan cut short by another player */
 
   --go-bg: #1d4ed8;             /* the Go button */
   --go-text: #ffffff;
@@ -77,7 +76,6 @@
   --ball-fill: #4b5563;
 
   --select-line: #f3f4f6;
-  --blocked-line: #ff6b6b;
 
   --go-bg: #7aa5ff;
   --go-text: #0f1115;

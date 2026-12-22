@@ -16,12 +16,12 @@
   const friendReady = () => (match.online?.role === 'host' ? !!guestPlan : hostHold);
 
   const packPlans = () => ({
-    p: [...F.match.plans].map(([p, plan]) => [players.indexOf(p), plan.x, plan.y, plan.blocked]),
+    p: [...F.match.plans].map(([p, plan]) => [players.indexOf(p), plan.x, plan.y]),
     b: F.match.ballPlan,
   });
 
   function unpackPlans(data) {
-    for (const [i, x, y, blocked] of data.p) F.match.plans.set(players[i], { x, y, blocked });
+    for (const [i, x, y] of data.p) F.match.plans.set(players[i], { x, y });
     if (data.b) F.match.ballPlan = data.b;
   }
 
@@ -68,7 +68,7 @@
     if (match.phase === 'goal' && msg.phase === 'plan') players.forEach((p) => delete p.heading);
     match.phase = msg.phase;
     match.run = null;
-    if (msg.phase !== 'goal') { F.clearPlans(); match.locked = false; hostHold = false; match.selected = null; }
+    if (msg.phase === 'plan') { F.clearPlans(); match.locked = false; hostHold = false; match.selected = null; }
     if (msg.phase === 'plan') F.turn.faceBall();
     F.controls.showScorer(msg.scorer);
     F.controls.update();
