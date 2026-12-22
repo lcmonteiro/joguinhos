@@ -64,9 +64,12 @@
     ball.x = msg.ball[0]; ball.y = msg.ball[1];
     match.score.home = msg.score.home; match.score.away = msg.score.away;
     match.turn = msg.turn;
+    // The restart after a goal: arrows point up the pitch again, as at the host.
+    if (match.phase === 'goal' && msg.phase === 'plan') players.forEach((p) => delete p.heading);
     match.phase = msg.phase;
     match.run = null;
     if (msg.phase !== 'goal') { F.clearPlans(); match.locked = false; hostHold = false; match.selected = null; }
+    if (msg.phase === 'plan') F.turn.faceBall();
     F.controls.showScorer(msg.scorer);
     F.controls.update();
     S.drawScene();

@@ -8,6 +8,12 @@
   const { MAX_MOVE, MAX_KICK } = F.constants;
   const { setPlayerPlan, setBallPlan } = F;
 
+  // While planning, a player's arrow points along his planned path.
+  hooks.aim = (p) => {
+    const plan = F.match.phase === 'plan' && F.match.plans.get(p);
+    return plan ? Math.atan2(plan.y - p.y, plan.x - p.x) : undefined;
+  };
+
   // --- Picking and planning -------------------------------------------------
 
   /** The element of yours under a point: the ball (when you have it) or one of your players. */

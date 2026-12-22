@@ -51,23 +51,17 @@
 
   /**
    * Limits a wish "player p goes to (tx, ty)" to what is allowed: at most MAX_MOVE
-   * away, inside the pitch, and stopping before any other player in the way (and
-   * before a spot a team-mate already plans to go to).
+   * away and inside the pitch. Other players don't limit it: he may try any path,
+   * and pushes past whoever he meets (jostle.js).
    * Returns { x, y, blocked } or null when the player would not move.
    */
   function limitPlayer(p, tx, ty) {
-    const spots = [];
-    for (const [q, plan] of match.plans) {
-      if (q !== p && q.team === p.team) spots.push({ x: plan.x, y: plan.y, r: R });
-    }
     const end = sweep(p, tx, ty, {
-      obstacles: [...players, ...spots],
-      gap: GAP,
       maxDistance: MAX_MOVE,
       inside: (x, y) => playerOk(p, x, y),
     });
     if (end.moved < 3) return null;
-    return { x: end.x, y: end.y, blocked: !!end.hit };
+    return { x: end.x, y: end.y, blocked: false };
   }
 
   function ballOk(x, y) {
@@ -79,10 +73,12 @@
 
   /**
    * Limits a wish "the ball goes to (tx, ty)": at most MAX_KICK away, inside the
-   * pitch (or the goal) and stopping when it meets a player.
+   * pitch (or the goal) and stopping when it meets a player. The player on the ball
+   * does not block it: he can play it in any direction, behind him too.
    */
   function limitBall(tx, ty) {
-    const end = sweep(ball, tx, ty, { obstacles: players, maxDistance: MAX_KICK, inside: ballOk });
+    const passer = holder();
+    const end = sweep(ball, tx, ty, { obstacles: players.filter((p) => p !== passer), maxDistance: MAX_KICK, inside: ballOk });
     if (end.moved < 3) return null;
     return { x: end.x, y: end.y, blocked: !!end.hit };
   }
@@ -107,7 +103,7 @@
   // --- Kick-off -------------------------------------------------------------
 
   function kickoff(team) {
-    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; });
+    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; delete p.heading; });
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
     // The team kicking off starts with a forward next to the ball.
@@ -119,6 +115,6 @@
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS },
     match, other, holder, spotOf,
-    ballOk, limitPlayer, limitBall, setPlayerPlan, setBallPlan, clearPlans, kickoff,
+    ballOk, playerOk, limitPlayer, limitBall, setPlayerPlan, setBallPlan, clearPlans, kickoff,
   };
 })();

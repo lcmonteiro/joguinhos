@@ -11,6 +11,7 @@
 
   const TURN_SECONDS = 1.4;      // how long the moves take to play out
   const TICK = 1 / 120;          // fixed simulation step, so every screen plays a turn the same way
+  const TURN_RATE = 14;          // how fast a player turns (radians per second)
 
   /** Turns the current plans into a turn ready to be played, and clears them. */
   function create() {
@@ -20,8 +21,11 @@
       t: 0,
       clock: 0,
       dribble: null,
-      moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y, stopped: false })),
-      ball: ballPlan && { sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
+      off: new Map(),          // how far each player has been moved off his planned line (jostle.js)
+      pulled: new Map(),       // how much of that the ball has pulled him (magnet.js)
+      attracted: new Set(),    // the players the ball is drawing right now
+      moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y })),
+      ball: ballPlan && { passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
     };
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
@@ -34,28 +38,69 @@
     run.t = Math.min(run.t + dt, TURN_SECONDS);
     if (TURN_SECONDS - run.t < 1e-6) run.t = TURN_SECONDS; // adding up ticks can fall a hair short
     const s = smoothstep(run.t / TURN_SECONDS);
+    const before = players.map((p) => ({ x: p.x, y: p.y }));
 
-    for (const m of run.moves) {
-      if (m.stopped) continue;
-      const x = lerp(m.sx, m.tx, s);
-      const y = lerp(m.sy, m.ty, s);
-      // A player stops when a step would bring him into another player.
-      if (firstHit(m.p, x, y, players, GAP)) m.stopped = true;
-      else { m.p.x = x; m.p.y = y; }
+    for (const { p, sx, sy, tx, ty } of run.moves) {
+      // Where his run has him now, carried on from wherever he has been pushed or pulled.
+      const off = run.off.get(p) || { x: 0, y: 0 };
+      const x = lerp(sx, tx, s) + off.x;
+      const y = lerp(sy, ty, s) + off.y;
+      if (F.playerOk(p, x, y)) { p.x = x; p.y = y; }
     }
 
+    F.magnet.pull(run, dt);
+    F.jostle.jostle(run, dt);
     if (run.dribble) F.dribble.move(run);
 
     const b = run.ball;
     if (b && !b.stopped) {
       const x = lerp(b.sx, b.tx, s);
       const y = lerp(b.sy, b.ty, s);
-      // The ball stops when it meets a player.
-      if (firstHit(ball, x, y, players)) b.stopped = true;
+      // The ball stops when it meets a player, other than the one who played it.
+      if (firstHit(ball, x, y, players.filter((p) => p !== b.passer))) b.stopped = true;
       else { ball.x = x; ball.y = y; }
     }
 
+    // A player on the move who wins a ball that isn't flying takes it with him.
+    if (!run.dribble && !(b && !b.stopped)) {
+      const winner = F.holder();
+      if (winner && winner !== b?.passer) run.dribble = F.dribble.start(run, winner);
+    }
+
+    face(run, before, dt);
+
     return run.t >= TURN_SECONDS;
+  }
+
+  /** The angle p's arrow points to: where he last turned, else the way his team attacks. */
+  const headingOf = (p) => p.heading ?? (p.team === 'home' ? 0 : Math.PI);
+  const towardsBall = (p) => Math.atan2(ball.y - p.y, ball.x - p.x);
+
+  /**
+   * Turns everybody a step towards where he should look: at the ball when it is
+   * drawing him, or when he has it and is standing; otherwise the way he is going
+   * (which, on the ball, is where dribble.js then puts it: in front of him).
+   */
+  function face(run, before, dt) {
+    const owner = run.dribble?.p || F.holder();
+    players.forEach((p, i) => {
+      const dx = p.x - before[i].x;
+      const dy = p.y - before[i].y;
+      const moved = Math.hypot(dx, dy) > 0.05;
+      let want;
+      if (run.attracted.has(p) || (p === owner && !moved)) want = towardsBall(p);
+      else if (moved) want = Math.atan2(dy, dx);
+      else return;
+      const from = headingOf(p);
+      const swing = Math.atan2(Math.sin(want - from), Math.cos(want - from));
+      p.heading = from + Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, swing));
+    });
+  }
+
+  /** Whoever has the ball now looks straight at it, so it is in front of him. */
+  function faceBall() {
+    const owner = F.holder();
+    if (owner) owner.heading = towardsBall(owner);
   }
 
   /** A ball a player ended up on top of is pushed out beside him, the way he was heading. */
@@ -81,6 +126,6 @@
     return null;
   }
 
-  F.turn = { create, advance, nudgeBall, goalScoredBy, TICK, TURN_SECONDS };
+  F.turn = { create, advance, nudgeBall, faceBall, goalScoredBy, TICK, TURN_SECONDS };
   F.constants.TURN_SECONDS = TURN_SECONDS;
 })();
