@@ -17,6 +17,7 @@
 
   const GOAL_PAUSE = 900;        // ms before the restart after a goal
   const OUT_PAUSE = 700;         // and after the ball goes out
+  let pauseTimer;                // the restart waiting for that pause to end
 
   function startRun() {
     match.phase = 'run';
@@ -36,14 +37,16 @@
     sync.sendState();
   }
 
-  /** After the pause of a goal or a ball out: `place` puts everybody back and the next turn starts. */
-  function resume(place) {
-    place();
-    match.phase = 'plan';
-    match.turn += 1;
-    controls.update();
-    S.drawScene();
-    sync.sendState();
+  /** After `pause` ms, `place` puts everybody back and the next turn starts. reset() cancels it. */
+  function resumeAfter(pause, place) {
+    pauseTimer = setTimeout(() => {
+      place();
+      match.phase = 'plan';
+      match.turn += 1;
+      controls.update();
+      S.drawScene();
+      sync.sendState();
+    }, pause);
   }
 
   /** The ball went out: a short pause, then the other team restarts near the spot. */
@@ -52,11 +55,7 @@
     match.phase = 'out';
     controls.update();
     sync.sendState();
-    setTimeout(() => {
-      // Someone may have left or restarted the match during the pause.
-      if (match.phase !== 'out') return;
-      resume(() => F.restart(team));
-    }, OUT_PAUSE);
+    resumeAfter(OUT_PAUSE, () => F.restart(team));
   }
 
   function goal(team) {
@@ -66,10 +65,10 @@
     controls.update();
     controls.showScorer(team);
     sync.sendState(team);
-    setTimeout(() => resume(() => {
+    resumeAfter(GOAL_PAUSE, () => {
       F.kickoff(F.other(team));
       controls.showScorer(null);
-    }), GOAL_PAUSE);
+    });
   }
 
   /** Steps the turn by dt and redraws. Returns true when the turn is over. */
@@ -136,6 +135,7 @@
 
   /** A fresh match: nothing planned, 0-0, kick-off for blue. */
   function reset() {
+    clearTimeout(pauseTimer);
     F.clearPlans();
     match.selected = null;
     match.run = null;
