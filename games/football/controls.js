@@ -53,6 +53,7 @@
     status.textContent = !online ? ''
       : phase === 'run' ? 'Playing the turn…'
       : phase === 'goal' ? 'Goal!'
+      : phase === 'out' ? 'Out!'
       : locked ? 'Waiting for your friend…'
       : friendReady ? 'Your friend is ready. Press Go!'
       : 'Plan your moves, then press Go';
@@ -60,10 +61,10 @@
     const planning = phase === 'plan';
     goButton.disabled = !planning || locked;
     goButton.classList.toggle('ready', planning && !locked && moves > 0);
-    goButton.classList.toggle('running', phase === 'run');
     goButton.classList.toggle('goal', phase === 'goal');
+    goButton.classList.toggle('running', phase === 'run' || phase === 'out');
     goButton.classList.toggle('waiting', planning && locked);
-    goButton.querySelector('.label').textContent = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : locked ? 'Waiting…' : 'Go';
+    goButton.querySelector('.label').textContent = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : locked ? 'Waiting…' : 'Go';
     const badge = goButton.querySelector('.badge');
     badge.hidden = !(planning && !locked && moves > 0);
     badge.textContent = moves;

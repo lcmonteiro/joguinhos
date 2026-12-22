@@ -25,6 +25,7 @@
   const { turn: Turn, controls, sync } = F;
 
   const GOAL_PAUSE = 900;        // ms before the restart after a goal
+  const OUT_PAUSE = 700;         // and after the ball goes out
 
   function startRun() {
     match.phase = 'run';
@@ -41,6 +42,24 @@
     match.phase = 'plan';
     controls.update();
     sync.sendState();
+  }
+
+  /** The ball went out: a short pause, then the other team restarts near the spot. */
+  function out(team) {
+    match.run = null;
+    match.phase = 'out';
+    controls.update();
+    sync.sendState();
+    setTimeout(() => {
+      // Someone may have left or restarted the match during the pause.
+      if (match.phase !== 'out') return;
+      F.restart(team);
+      match.phase = 'plan';
+      match.turn += 1;
+      controls.update();
+      S.drawScene();
+      sync.sendState();
+    }, OUT_PAUSE);
   }
 
   function goal(team) {
@@ -68,14 +87,20 @@
     const guest = match.online?.role === 'guest';
     let over = run.t >= Turn.TURN_SECONDS;
     let scorer = null;
-    while (!over && !scorer && run.t < run.clock - 1e-9) {
+    let lostBy = null;           // the team that put the ball out
+    while (!over && !scorer && !lostBy && run.t < run.clock - 1e-9) {
       over = Turn.advance(run, Turn.TICK);
-      if (!guest) scorer = Turn.goalScoredBy();
+      if (guest) continue;
+      scorer = Turn.goalScoredBy();
+      // Only a pass or shot can leave the pitch.
+      if (!scorer && run.ball && F.ballIsOut()) lostBy = run.ball.passer?.team;
     }
     controls.progress(run.t / Turn.TURN_SECONDS);
     // The online guest only shows the turn; the host decides the result and sends it.
     if (!guest) {
-      if (scorer) { goal(scorer); over = true; } else if (over) finishTurn();
+      if (scorer) { goal(scorer); over = true; }
+      else if (lostBy) { out(F.other(lostBy)); over = true; }
+      else if (over) finishTurn();
     }
     S.drawScene();
     return over;

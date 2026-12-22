@@ -3,7 +3,7 @@
   // how far things may go, who has the ball, the plans for this turn and the kick-off.
   // Nothing here touches the page.
   const S = window.FootballScene;
-  const { dist, sweep, nearest } = window.Physics;
+  const { dist, clamp, sweep, nearest, freeSpot } = window.Physics;
   const { FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R: R, BALL_R: B, scene } = S;
   const { players, ball } = scene;
 
@@ -13,6 +13,8 @@
   const CONTACT = R + B;         // distance at which the ball touches a player
   const POSSESS = CONTACT + 7;   // a player this close to the ball has it
   const BOX = 110;               // depth of the penalty area; keepers stay inside
+  const OUT_REACH = B + 6;       // how far past a line a pass or shot can be aimed
+  const BACK_OFF = 60;           // how far opponents stand from a restart
 
   const kickoffSpots = players.map((p) => ({ x: p.x, y: p.y }));
   const spotOf = (p) => kickoffSpots[players.indexOf(p)];
@@ -71,9 +73,22 @@
       && x >= FIELD.left - GOAL_DEPTH + B && x <= FIELD.right + GOAL_DEPTH - B;
   }
 
-  /** How far the ball gets towards (tx, ty): at most MAX_KICK, inside the pitch or the goal. */
+  /** Where a pass or shot can travel: the pitch, the goals and a little past every line. */
+  function ballReach(x, y) {
+    return ballOk(x, y) || (x >= FIELD.left - OUT_REACH && x <= FIELD.right + OUT_REACH
+      && y >= FIELD.top - OUT_REACH + 5 && y <= FIELD.bottom + OUT_REACH - 5);
+  }
+
+  /** The whole ball is over a line, anywhere but into a goal. */
+  function ballIsOut() {
+    if (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B) return true;
+    const past = ball.x < FIELD.left - B || ball.x > FIELD.right + B;
+    return past && Math.abs(ball.y - FIELD.cy) > GOAL_HALF;
+  }
+
+  /** How far the ball gets towards (tx, ty): at most MAX_KICK, and a little past the lines at most. */
   function sweepBall(tx, ty, obstacles) {
-    const end = sweep(ball, tx, ty, { obstacles, maxDistance: MAX_KICK, inside: ballOk });
+    const end = sweep(ball, tx, ty, { obstacles, maxDistance: MAX_KICK, inside: ballReach });
     return end.moved < 3 ? null : { x: end.x, y: end.y };
   }
 
@@ -119,9 +134,46 @@
     forward.y = FIELD.cy;
   }
 
+  // --- Restart after the ball goes out --------------------------------------
+
+  /**
+   * Gives the ball to `team` near where it left the pitch: to its keeper behind its
+   * own end line (a goal kick), otherwise to its closest player. Opponents stand off.
+   */
+  function restart(team) {
+    const ownEnd = team === 'home' ? ball.x < FIELD.left - B : ball.x > FIELD.right + B;
+    const mine = players.filter((p) => p.team === team);
+    let taker;
+    if (ownEnd) {
+      taker = mine.find((p) => p.keeper);
+      ball.x = team === 'home' ? FIELD.left + 50 : FIELD.right - 50;
+      ball.y = FIELD.cy;
+    } else {
+      ball.x = clamp(ball.x, FIELD.left + B, FIELD.right - B);
+      ball.y = clamp(ball.y, FIELD.top + B, FIELD.bottom - B);
+      taker = nearest(mine.filter((p) => !p.keeper), ball.x, ball.y);
+    }
+    // He stands on the pitch side of the ball (on his own goal's side for a goal kick).
+    const to = ownEnd ? { x: team === 'home' ? FIELD.left : FIELD.right, y: FIELD.cy } : { x: FIELD.cx, y: FIELD.cy };
+    const len = dist(ball, to) || 1;
+    taker.x = clamp(ball.x + ((to.x - ball.x) / len) * (CONTACT + 1), FIELD.left + R, FIELD.right - R);
+    taker.y = clamp(ball.y + ((to.y - ball.y) / len) * (CONTACT + 1), FIELD.top + R, FIELD.bottom - R);
+    // Everybody else makes room.
+    for (const p of players) {
+      if (p === taker) continue;
+      const keepOff = p.team === team ? CONTACT + 10 : BACK_OFF;
+      const spot = freeSpot(p, [...players.filter((q) => q !== p), { x: ball.x, y: ball.y, r: keepOff - p.r }], {
+        gap: GAP, maxRadius: 200, inside: (x, y) => playerOk(p, x, y),
+        prefer: { x: (p.x - ball.x) / (dist(p, ball) || 1), y: (p.y - ball.y) / (dist(p, ball) || 1) },
+      });
+      if (spot) { p.x = spot.x; p.y = spot.y; }
+    }
+    taker.heading = Math.atan2(ball.y - taker.y, ball.x - taker.x);
+  }
+
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS },
     match, other, holder, spotOf,
-    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, clearPlans, kickoff,
+    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

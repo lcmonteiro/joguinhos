@@ -68,7 +68,7 @@
     if (match.phase === 'goal' && msg.phase === 'plan') players.forEach((p) => delete p.heading);
     match.phase = msg.phase;
     match.run = null;
-    if (msg.phase !== 'goal') { F.clearPlans(); match.locked = false; hostHold = false; match.selected = null; }
+    if (msg.phase === 'plan') { F.clearPlans(); match.locked = false; hostHold = false; match.selected = null; }
     if (msg.phase === 'plan') F.turn.faceBall();
     F.controls.showScorer(msg.scorer);
     F.controls.update();
