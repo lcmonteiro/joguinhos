@@ -53,7 +53,7 @@ You are blue (top) and attack the bottom goal. Each turn has two parts:
 1. **Plan.** Drag one of your players to where he should go. A dashed line shows the route, and while you drag a ring shows how far he can get in one turn. If your team has the ball, drag the ball in the same way to plan a pass or a shot. Drag a planned spot to change it, and touch the player (or ball) where it is now to cancel.
 2. **Go.** Press **Go ▶** and all moves, yours and the computer's, play out at the same time. Players that are not given a move stay where they are.
 
-A player can run any path. Whoever is in the way is pressed aside, shoulder to shoulder, and pushes back, which bends and slows the run; players never overlap. A pass or shot can be drawn anywhere, but the ball stops at a player it meets on the way. It can also go out: then the other team restarts near the spot (its keeper takes a goal kick when the ball crosses that team's own end line). A pass to a team-mate ends at him; a shot can be saved by a player or the keeper. The ball is loose when no player is close to it, and the nearest player has it. The movement and collision maths is in `shared/physics/`.
+A player can run any path. Whoever is in the way is pressed aside, shoulder to shoulder, and pushes back, which bends and slows the run; players never overlap. A pass or shot can be drawn anywhere, but the ball stops at a player it meets on the way. Hit hard from opposite sides (a fast ball into a player coming the other way, or two opponents meeting head-on over it), the ball pops up in a parabola, over everybody; the distance along that curve counts towards the furthest a ball can go. It can also go out: then the other team restarts near the spot (its keeper takes a goal kick when the ball crosses that team's own end line). A pass to a team-mate ends at him; a shot can be saved by a player or the keeper. The ball is loose when no player is close to it, and the nearest player has it. The movement and collision maths is in `shared/physics/`.
 
 ## Football board themes
 
@@ -74,6 +74,7 @@ Plain scripts loaded in this order from `games/football/index.html`; they share 
 | `dribble.js` | Dribbling in touches and stealing |
 | `magnet.js` | The pull of the ball on nearby players |
 | `jostle.js` | Pushing and pressure when players meet |
+| `bounce.js` | The ball popping up and flying in a parabola |
 | `turn.js` | Plays a turn out in fixed steps and spots goals (passes and shots move here) |
 | `bot.js` | The computer opponent |
 | `controls.js` | Scoreboard and Go button |
