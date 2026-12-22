@@ -62,6 +62,7 @@
   function applyState(msg) {
     msg.pos.forEach(([x, y], i) => { players[i].x = x; players[i].y = y; });
     ball.x = msg.ball[0]; ball.y = msg.ball[1];
+    ball.z = 0;
     match.score.home = msg.score.home; match.score.away = msg.score.away;
     match.turn = msg.turn;
     // The restart after a goal: arrows point up the pitch again, as at the host.

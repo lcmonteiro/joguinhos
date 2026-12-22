@@ -38,7 +38,8 @@
 
   // --- Who has the ball -----------------------------------------------------
 
-  const holder = () => nearest(players, ball.x, ball.y, POSSESS);
+  // Nobody has a ball that is up in the air (ball.z, see bounce.js).
+  const holder = () => (ball.z > window.Football.constants.REACH_Z ? null : nearest(players, ball.x, ball.y, POSSESS));
 
   // --- Where things may go --------------------------------------------------
 
@@ -83,7 +84,8 @@
   function ballIsOut() {
     if (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B) return true;
     const past = ball.x < FIELD.left - B || ball.x > FIELD.right + B;
-    return past && Math.abs(ball.y - FIELD.cy) > GOAL_HALF;
+    // In front of the goal it is out only when it flies over the bar.
+    return past && (Math.abs(ball.y - FIELD.cy) > GOAL_HALF || ball.z > window.Football.constants.BAR);
   }
 
   /** How far the ball gets towards (tx, ty): at most MAX_KICK, and a little past the lines at most. */
@@ -126,6 +128,7 @@
 
   function kickoff(team) {
     players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; delete p.heading; });
+    ball.z = 0;
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
     // The team kicking off starts with a forward next to the ball.
@@ -141,6 +144,7 @@
    * own end line (a goal kick), otherwise to its closest player. Opponents stand off.
    */
   function restart(team) {
+    ball.z = 0;
     const ownEnd = team === 'home' ? ball.x < FIELD.left - B : ball.x > FIELD.right + B;
     const mine = players.filter((p) => p.team === team);
     let taker;

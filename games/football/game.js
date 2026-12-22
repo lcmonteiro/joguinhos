@@ -181,12 +181,23 @@
     ctx.restore();
   }
 
-  /** The ball: a circle with a centre dot. */
+  /**
+   * The ball: a circle with a centre dot. In the air (b.z) it is drawn bigger and
+   * lifted up the screen, with its shadow left on the ground.
+   */
   function drawBall(b) {
+    const z = b.z || 0;
+    if (z > 0) {
+      ctx.globalAlpha = 0.28;
+      dot(b.x, b.y, BALL_R * Math.max(0.6, 1 - z / 150), theme.ball.line);
+      ctx.globalAlpha = 1;
+    }
+    const x = b.x - z * 0.7; // up the screen: the board is drawn rotated
+    const r = BALL_R * (1 + z / 80);
     stroke(theme.ball.line);
     ctx.fillStyle = theme.ball.fill;
-    ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    dot(b.x, b.y, 2.5, theme.ball.line);
+    ctx.beginPath(); ctx.arc(x, b.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    dot(x, b.y, (2.5 * r) / BALL_R, theme.ball.line);
   }
 
   // --- Scene ----------------------------------------------------------------
@@ -206,7 +217,7 @@
 
   const scene = {
     players: [...lineup('home'), ...lineup('away')],
-    ball: { r: BALL_R, x: FIELD.cx, y: FIELD.cy },
+    ball: { r: BALL_R, x: FIELD.cx, y: FIELD.cy, z: 0 }, // z: height above the pitch
   };
 
   // Layers a game can draw on the board, in pitch coordinates: `under` is drawn

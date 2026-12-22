@@ -13,6 +13,7 @@
   //   dribble.js   dribbling and stealing
   //   magnet.js    the pull of the ball on nearby players
   //   jostle.js    pushing and pressure between players
+  //   bounce.js    the ball popping up and flying in a parabola
   //   turn.js      playing a turn out, step by step, and spotting goals
   //   bot.js       the computer opponent
   //   sync.js      the messages of an online match (online.js is the connection)
@@ -35,6 +36,7 @@
   }
 
   function finishTurn() {
+    S.scene.ball.z = 0;
     Turn.nudgeBall(match.run);
     Turn.faceBall();
     match.run = null;
@@ -83,19 +85,19 @@
   /** Steps the turn by dt and redraws. Returns true when the turn is over. */
   function step(dt) {
     const { run } = match;
-    run.clock = Math.min(run.clock + dt, Turn.TURN_SECONDS);
+    run.clock += dt;
     const guest = match.online?.role === 'guest';
-    let over = run.t >= Turn.TURN_SECONDS;
+    let over = run.t >= run.end;
     let scorer = null;
     let lostBy = null;           // the team that put the ball out
-    while (!over && !scorer && !lostBy && run.t < run.clock - 1e-9) {
+    while (!over && !scorer && !lostBy && run.t < Math.min(run.clock, run.end) - 1e-9) {
       over = Turn.advance(run, Turn.TICK);
       if (guest) continue;
       scorer = Turn.goalScoredBy();
-      // Only a pass or shot can leave the pitch.
-      if (!scorer && run.ball && F.ballIsOut()) lostBy = run.ball.passer?.team;
+      // Only a pass, a shot or a ball in the air can leave the pitch.
+      if (!scorer && (run.ball || run.hop) && F.ballIsOut()) lostBy = run.hop?.touch ?? run.ball?.passer?.team;
     }
-    controls.progress(run.t / Turn.TURN_SECONDS);
+    controls.progress(run.t / run.end);
     // The online guest only shows the turn; the host decides the result and sends it.
     if (!guest) {
       if (scorer) { goal(scorer); over = true; }

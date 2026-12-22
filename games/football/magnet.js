@@ -16,6 +16,7 @@
     const owner = run.dribble ? run.dribble.p : F.holder();
     const passer = run.ball?.passer;
     run.attracted.clear();
+    if (ball.z > F.constants.REACH_Z) return;
     for (const p of players) {
       if (p === passer || (owner && p.team === owner.team)) continue;
       const d = dist(p, ball);
