@@ -4,8 +4,8 @@
   // happens to the match.
   const F = window.Football;
   const S = window.FootballScene;
-  const { dist, lerp, smoothstep, firstHit, freeSpot, nearest } = window.Physics;
-  const { FIELD, GOAL_HALF, BALL_R: B, scene } = S;
+  const { dist, clamp, lerp, smoothstep, angleDiff, firstHit, freeSpot, nearest } = window.Physics;
+  const { FIELD, GOAL_HALF, BALL_R: B, scene, headingOf } = S;
   const { players, ball } = scene;
   const { GAP, CONTACT } = F.constants;
 
@@ -85,8 +85,6 @@
     return run.t >= run.end;
   }
 
-  /** The angle p's arrow points to: where he last turned, else the way his team attacks. */
-  const headingOf = (p) => p.heading ?? (p.team === 'home' ? 0 : Math.PI);
   const towardsBall = (p) => Math.atan2(ball.y - p.y, ball.x - p.x);
 
   /**
@@ -105,8 +103,7 @@
       else if (moved) want = Math.atan2(dy, dx);
       else return;
       const from = headingOf(p);
-      const swing = Math.atan2(Math.sin(want - from), Math.cos(want - from));
-      p.heading = from + Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, swing));
+      p.heading = from + clamp(angleDiff(from, want), -TURN_RATE * dt, TURN_RATE * dt);
     });
   }
 
@@ -121,12 +118,10 @@
     if (!players.some((p) => dist(p, ball) < CONTACT)) return;
     // Favour the way the nearest player was heading.
     const near = nearest(players, ball.x, ball.y);
-    const m = run.moves.find((mv) => mv.p === near);
-    const len = m ? Math.hypot(m.tx - m.sx, m.ty - m.sy) : 0;
     const spot = freeSpot(ball, players, {
       gap: 1,
-      inside: (x, y) => x >= FIELD.left + B && x <= FIELD.right - B && y >= FIELD.top + B && y <= FIELD.bottom - B,
-      prefer: len > 0 ? { x: (m.tx - m.sx) / len, y: (m.ty - m.sy) / len } : null,
+      inside: (x, y) => F.onPitch(x, y, B),
+      prefer: F.jostle.running(run, near),
     });
     if (spot) { ball.x = spot.x; ball.y = spot.y; }
   }

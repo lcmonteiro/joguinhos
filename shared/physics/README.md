@@ -21,7 +21,7 @@ charge of moving things.
 | `pushOut(body, obstacle, gap, dirX, dirY)` | Moves `body` out of `obstacle` when they overlap. |
 | `freeSpot(body, obstacles, options)` | The nearest spot where `body` overlaps nothing, searching in rings. For a body stuck under several others or against a wall. Returns `{ x, y }` or `null`. |
 | `nearest(bodies, x, y, maxDistance)` | The body closest to a point, if any is close enough. |
-| `dist`, `clamp`, `lerp`, `smoothstep` | Small maths helpers. |
+| `dist`, `clamp`, `lerp`, `smoothstep`, `angleDiff` | Small maths helpers. |
 
 `sweep` options: `obstacles` (bodies it may not go through), `gap` (extra space to keep),
 `maxDistance` (how far it may travel), `inside(x, y, body)` (return `false` for a spot that

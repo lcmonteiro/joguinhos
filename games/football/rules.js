@@ -4,7 +4,7 @@
   // Nothing here touches the page.
   const S = window.FootballScene;
   const { dist, clamp, sweep, nearest, freeSpot } = window.Physics;
-  const { FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R: R, BALL_R: B, scene } = S;
+  const { FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R: R, BALL_R: B, scene, ownLine } = S;
   const { players, ball } = scene;
 
   const MAX_MOVE = 150;          // how far a player can go in one turn
@@ -43,8 +43,17 @@
 
   // --- Where things may go --------------------------------------------------
 
+  /** Whether (x, y) is inside the lines, at least `margin` away from them. */
+  const onPitch = (x, y, margin) => x >= FIELD.left + margin && x <= FIELD.right - margin
+    && y >= FIELD.top + margin && y <= FIELD.bottom - margin;
+  /** The point of the pitch nearest to (x, y), at least `margin` inside the lines. */
+  const clampToPitch = (x, y, margin) => ({
+    x: clamp(x, FIELD.left + margin, FIELD.right - margin),
+    y: clamp(y, FIELD.top + margin, FIELD.bottom - margin),
+  });
+
   function playerOk(p, x, y) {
-    if (x < FIELD.left + R || x > FIELD.right - R || y < FIELD.top + R || y > FIELD.bottom - R) return false;
+    if (!onPitch(x, y, R)) return false;
     if (p.keeper) {
       const inX = p.team === 'home' ? x <= FIELD.left + BOX - R : x >= FIELD.right - BOX + R;
       if (!inX || Math.abs(y - FIELD.cy) > BOX - R) return false;
@@ -68,7 +77,7 @@
   }
 
   function ballOk(x, y) {
-    if (x >= FIELD.left + B && x <= FIELD.right - B && y >= FIELD.top + B && y <= FIELD.bottom - B) return true;
+    if (onPitch(x, y, B)) return true;
     // Past the goal line only through the goal mouth, up to the back of the net.
     return Math.abs(y - FIELD.cy) <= GOAL_HALF - B
       && x >= FIELD.left - GOAL_DEPTH + B && x <= FIELD.right + GOAL_DEPTH - B;
@@ -153,22 +162,26 @@
       ball.x = team === 'home' ? FIELD.left + 50 : FIELD.right - 50;
       ball.y = FIELD.cy;
     } else {
-      ball.x = clamp(ball.x, FIELD.left + B, FIELD.right - B);
-      ball.y = clamp(ball.y, FIELD.top + B, FIELD.bottom - B);
+      Object.assign(ball, clampToPitch(ball.x, ball.y, B));
       taker = nearest(mine.filter((p) => !p.keeper), ball.x, ball.y);
     }
     // He stands on the pitch side of the ball (on his own goal's side for a goal kick).
-    const to = ownEnd ? { x: team === 'home' ? FIELD.left : FIELD.right, y: FIELD.cy } : { x: FIELD.cx, y: FIELD.cy };
+    const to = ownEnd ? { x: ownLine(team), y: FIELD.cy } : { x: FIELD.cx, y: FIELD.cy };
     const len = dist(ball, to) || 1;
-    taker.x = clamp(ball.x + ((to.x - ball.x) / len) * (CONTACT + 1), FIELD.left + R, FIELD.right - R);
-    taker.y = clamp(ball.y + ((to.y - ball.y) / len) * (CONTACT + 1), FIELD.top + R, FIELD.bottom - R);
+    Object.assign(taker, clampToPitch(
+      ball.x + ((to.x - ball.x) / len) * (CONTACT + 1),
+      ball.y + ((to.y - ball.y) / len) * (CONTACT + 1),
+      R,
+    ));
     // Everybody else makes room.
     for (const p of players) {
       if (p === taker) continue;
       const keepOff = p.team === team ? CONTACT + 10 : BACK_OFF;
-      const spot = freeSpot(p, [...players.filter((q) => q !== p), { x: ball.x, y: ball.y, r: keepOff - p.r }], {
+      const away = dist(p, ball) || 1;
+      // freeSpot skips p itself among the obstacles.
+      const spot = freeSpot(p, [...players, { x: ball.x, y: ball.y, r: keepOff - p.r }], {
         gap: GAP, maxRadius: 200, inside: (x, y) => playerOk(p, x, y),
-        prefer: { x: (p.x - ball.x) / (dist(p, ball) || 1), y: (p.y - ball.y) / (dist(p, ball) || 1) },
+        prefer: { x: (p.x - ball.x) / away, y: (p.y - ball.y) / away },
       });
       if (spot) { p.x = spot.x; p.y = spot.y; }
     }
@@ -177,7 +190,7 @@
 
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS },
-    match, other, holder, spotOf,
+    match, other, holder, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

@@ -4,6 +4,7 @@
   // bends the runner's path too. Two players never end up on top of each other.
   const F = window.Football;
   const { players } = window.FootballScene.scene;
+  const { dist } = window.Physics;
   const { GAP } = F.constants;
 
   const SOFT = 8;                // the pressure starts this far before they touch
@@ -71,7 +72,7 @@
       for (let j = i + 1; j < players.length; j++) {
         const a = players[i];
         const b = players[j];
-        fn(a, b, Math.hypot(b.x - a.x, b.y - a.y));
+        fn(a, b, dist(a, b));
       }
     }
   }
@@ -91,5 +92,5 @@
     }
   }
 
-  F.jostle = { jostle, shift };
+  F.jostle = { jostle, shift, running };
 })();

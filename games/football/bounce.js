@@ -5,7 +5,7 @@
   // While it is high it passes over everybody; once low it can be won again.
   const F = window.Football;
   const S = window.FootballScene;
-  const { clamp, nearest } = window.Physics;
+  const { dist, clamp, nearest } = window.Physics;
   const { WIDTH, HEIGHT, scene } = S;
   const { players, ball } = scene;
   const { CONTACT, MAX_KICK } = F.constants;
@@ -68,7 +68,7 @@
    */
   function fromKick(run, p, v, pv) {
     if (run.hop) return false;
-    const d = Math.hypot(p.x - ball.x, p.y - ball.y) || 1;
+    const d = dist(p, ball) || 1;
     const nx = (p.x - ball.x) / d;
     const ny = (p.y - ball.y) / d;
     const against = -(pv.x * nx + pv.y * ny);       // the player's speed into the ball
@@ -84,13 +84,13 @@
   /** Two opponents meeting head-on over the ball squeeze it up. */
   function fromClash(run, velocity) {
     if (run.hop || (run.ball && !run.ball.stopped)) return false;
-    const close = players.filter((p) => Math.hypot(p.x - ball.x, p.y - ball.y) <= NEAR);
+    const close = players.filter((p) => dist(p, ball) <= NEAR);
     for (const a of close) {
       for (const b of close) {
         if (a.team !== 'home' || b.team !== 'away') continue;
         const va = velocity.get(a);
         const vb = velocity.get(b);
-        const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const d = dist(a, b) || 1;
         const nx = (b.x - a.x) / d;
         const ny = (b.y - a.y) / d;
         const closing = (va.x - vb.x) * nx + (va.y - vb.y) * ny;

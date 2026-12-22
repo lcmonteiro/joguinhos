@@ -17,6 +17,9 @@
   /** Eases 0..1 in and out, for moves that start and stop gently. */
   const smoothstep = (t) => t * t * (3 - 2 * t);
 
+  /** The shortest turn from angle `from` to angle `to`, in radians (-PI to PI). */
+  const angleDiff = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
   /**
    * The first obstacle that `body` would run into by being at (x, y), or null.
    * Two circles collide when their centres are closer than r + r + gap.
@@ -133,5 +136,5 @@
     return best;
   }
 
-  window.Physics = { dist, clamp, lerp, smoothstep, firstHit, sweep, pushOut, freeSpot, nearest };
+  window.Physics = { dist, clamp, lerp, smoothstep, angleDiff, firstHit, sweep, pushOut, freeSpot, nearest };
 })();

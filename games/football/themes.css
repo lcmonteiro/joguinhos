@@ -45,10 +45,8 @@
 
   --go-bg: #1d4ed8;             /* the Go button */
   --go-text: #ffffff;
-  --go-glow: rgba(29, 78, 216, 0.35);
 
   --score-bg: #ffffff;          /* the scoreboard */
-  --score-text: #111827;
   --score-muted: #6b7280;
 }
 
@@ -79,9 +77,7 @@
 
   --go-bg: #7aa5ff;
   --go-text: #0f1115;
-  --go-glow: rgba(122, 165, 255, 0.4);
 
   --score-bg: #1f242d;
-  --score-text: #f3f4f6;
   --score-muted: #9aa3af;
 }

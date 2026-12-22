@@ -14,6 +14,10 @@
     return plan ? Math.atan2(plan.y - p.y, plan.x - p.x) : undefined;
   };
 
+  /** A selection is one of your players or 'ball': the piece itself and its plan. */
+  const pieceOf = (sel) => (sel === 'ball' ? ball : sel);
+  const planOf = (sel) => (sel === 'ball' ? F.match.ballPlan : F.match.plans.get(sel));
+
   // --- Picking and planning -------------------------------------------------
 
   // Drag a player (or the ball) to where he should go. Drag the planned spot to
@@ -67,9 +71,7 @@
     // The press may be on a piece where it is now, or on the spot it is planned to reach.
     const piece = pick(pt);
     const ghost = ghostAt(pt);
-    const at = (sel) => (sel === 'ball' ? ball : sel);
-    const planOf = (sel) => (sel === 'ball' ? F.match.ballPlan : F.match.plans.get(sel));
-    const onGhost = ghost && (!piece || dist(pt, planOf(ghost)) < dist(pt, at(piece)));
+    const onGhost = ghost && (!piece || dist(pt, planOf(ghost)) < dist(pt, pieceOf(piece)));
     const hit = onGhost ? ghost : piece;
     if (!hit) return;
     drag = { hit, onGhost, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -106,10 +108,10 @@
   function ghost(ctx, x, y, r, color, fill, number) {
     ctx.globalAlpha = S.theme().planOpacity * 0.5;
     ctx.fillStyle = fill;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    S.circle(x, y, r); ctx.fill();
     ctx.globalAlpha = S.theme().planOpacity;
     ctx.strokeStyle = color;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    S.circle(x, y, r); ctx.stroke();
     // The player's number on his planned spot, so you can tell whose it is.
     if (number !== undefined) S.drawNumber(number, x, y, color);
   }
@@ -131,7 +133,7 @@
 
     // How far the piece being dragged can go.
     if (selected) {
-      const from = selected === 'ball' ? ball : selected;
+      const from = pieceOf(selected);
       const reach = selected === 'ball' ? MAX_KICK : MAX_MOVE;
       ctx.save();
       ctx.beginPath();
@@ -139,7 +141,7 @@
       ctx.clip();
       ctx.globalAlpha = th.planOpacity * 0.4;
       ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[me].line;
-      ctx.beginPath(); ctx.arc(from.x, from.y, reach, 0, Math.PI * 2); ctx.stroke();
+      S.circle(from.x, from.y, reach); ctx.stroke();
       ctx.restore();
     }
 
@@ -160,11 +162,11 @@
     const { phase, selected } = F.match;
     if (phase !== 'plan' || !selected) return;
     const ctx = S.ctx;
-    const at = selected === 'ball' ? ball : selected;
+    const at = pieceOf(selected);
     ctx.save();
     ctx.strokeStyle = S.theme().selectLine;
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(at.x, at.y, (selected === 'ball' ? B : R) + 5, 0, Math.PI * 2); ctx.stroke();
+    S.circle(at.x, at.y, (selected === 'ball' ? B : R) + 5); ctx.stroke();
     ctx.restore();
   };
 

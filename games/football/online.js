@@ -11,6 +11,8 @@
   const PREFIX = 'joguinhos-football-';
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alike characters
   const CODE_LENGTH = 5;
+  const NO_MATCH = 'No match found with that code.';
+  const NO_SERVICE = 'Could not reach the matchmaking service. Check your connection and try again.';
   const P = window.FootballPlay;
 
   let peer = null;
@@ -159,7 +161,7 @@
       if (err.type === 'unavailable-id' && attempt < 4) {
         peer.destroy();
         host(attempt + 1);
-      } else teardown('Could not reach the matchmaking service. Check your connection and try again.');
+      } else teardown(NO_SERVICE);
     });
   }
 
@@ -174,12 +176,10 @@
       const c = peer.connect(PREFIX + wanted, { reliable: true });
       attach(c, 'guest');
       // Nobody answered: wrong code, or the host is gone.
-      setTimeout(() => { if (state === 'joining' && conn === c) teardown('No match found with that code.'); }, 12000);
+      setTimeout(() => { if (state === 'joining' && conn === c) teardown(NO_MATCH); }, 12000);
     });
     peer.on('error', (err) => {
-      teardown(err.type === 'peer-unavailable'
-        ? 'No match found with that code.'
-        : 'Could not reach the matchmaking service. Check your connection and try again.');
+      teardown(err.type === 'peer-unavailable' ? NO_MATCH : NO_SERVICE);
     });
   }
 
