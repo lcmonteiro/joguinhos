@@ -6,7 +6,8 @@
    scrollable), and overscroll stops pull-to-refresh. */
 :root:has(.game-page) { overscroll-behavior: none; }
 .game-page { padding: 0.5rem; gap: 0.5rem; min-height: 100dvh; }
-.game-page #game { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.game-page, .game-page #game { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.game-page dialog { touch-action: pan-y; user-select: text; -webkit-user-select: text; overscroll-behavior: contain; }
 .game-page #game {
   --board-w: min(100vw - 1rem, (100dvh - 8.5rem) * 0.65);
   width: var(--board-w);
@@ -15,6 +16,25 @@
   width: 100% !important;
   border-radius: 0;
   background: var(--board-bg);
+}
+
+/* On a phone the page is exactly the visible screen and never scrolls: the board takes
+   whatever height the top bar leaves, measured by the #game container. */
+@media (pointer: coarse), (max-width: 600px) {
+  .game-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  .game-page nav { flex: none; }
+  .game-page #game {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  /* 520 x 800, leaving 3.75rem for the score and Go under it. */
+  .game-page #game canvas { width: min(100cqw, (100cqh - 3.75rem) * 0.65) !important; flex: none; }
+  .game-page .board-controls { width: min(100cqw, max(24rem, (100cqh - 3.75rem) * 0.65)); }
 }
 
 .board-controls {
@@ -159,6 +179,13 @@
   0% { transform: scale(1); }
   30% { transform: scale(1.7); }
   100% { transform: scale(1); }
+}
+
+/* Narrow phones: a smaller Go, so that both sides of the score fit beside it. */
+@media (max-width: 400px) {
+  .go { width: 6.6rem; font-size: 0.85rem; }
+  .scoreboard .team.home { padding-left: 0.4rem; }
+  .scoreboard .team.away { padding-right: 0.4rem; }
 }
 
 /* Online play: the status line, and the match section of the online menu (shared/friends.js). */

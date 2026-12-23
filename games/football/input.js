@@ -69,8 +69,13 @@
 
   let drag = null;
 
-  // Some phone browsers still scroll the page under a finger despite touch-action.
-  S.canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  // Some phones still scroll despite touch-action, and a drag that starts just beside a
+  // piece or the board must not move the page either: nothing outside a dialog scrolls.
+  document.addEventListener('touchmove', (e) => {
+    if (!e.target.closest?.('dialog')) e.preventDefault();
+  }, { passive: false });
+  // Claiming the touch as it starts also keeps the browser from taking it for a swipe.
+  S.canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
   S.canvas.addEventListener('pointerdown', (e) => {
     if (drag || F.match.phase !== 'plan' || F.match.locked) return;
