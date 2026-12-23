@@ -32,6 +32,7 @@
   // How often to check the link, and how long to wait for things (ms).
   const timing = { beat: 2000, silent: 8000, retry: 8000, giveUp: 60000 };
   let beatTimer = null;
+  let other = null;   // {id, nick} of the player at the other end, for adding as a friend
   let listing = null; // {resolve, reject} of the host() waiting for its code
 
   // --- Dialog ---------------------------------------------------------------
@@ -86,6 +87,8 @@
         <span class="chip red">Friend: <b class="them-team"></b></span>
       </div>
       <p class="hint">Each of you plans your moves and presses Go. The turn plays when both have.</p>
+      <button type="button" class="primary befriend" hidden></button>
+      <p class="hint befriended" hidden></p>
     </div>
     <button type="button" class="leave" hidden>Leave match</button>`;
   document.getElementById('game').appendChild(dialog); // inside #game so it gets the board's colours
@@ -107,7 +110,19 @@
     label(state === 'connected' ? 'Online' : state === 'reconnecting' ? 'Reconnecting…' : 'Play online');
   }
 
-  openBtn.addEventListener('click', () => dialog.showModal());
+  openBtn.addEventListener('click', () => { offerFriend(); dialog.showModal(); });
+
+  /** The button that adds the other player as a friend, when that is possible. */
+  function offerFriend() {
+    const friends = window.Friends;
+    const button = $('.befriend');
+    button.hidden = !(friends && other && friends.canAdd(other.id));
+    if (!button.hidden) {
+      const name = other.nick || 'your opponent';
+      button.textContent = friends.wasAskedBy(other.id) ? `Accept ${name} as a friend` : `Add ${name} as a friend`;
+    }
+    if (!other) $('.befriended').hidden = true;
+  }
 
   const link = () => `${location.origin}${location.pathname}?join=${code}`;
 
@@ -139,6 +154,8 @@
     listing?.reject(new Error(message || 'The match was cancelled.'));
     listing = null;
     delete window.Football.match.friendName;
+    other = null;
+    offerFriend();
     state = 'idle';
     role = null;
     clearInterval(beatTimer);
@@ -171,11 +188,12 @@
         clearInterval(beatTimer);
         beatTimer = setInterval(beat, timing.beat);
       }
-      send({ t: 'nick', nick: window.Friends?.nick || '' });
+      send({ t: 'nick', nick: window.Friends?.nick || '', id: window.Friends?.id || '' });
       $('.me-team').textContent = role === 'host' ? 'blue' : 'red';
       $('.them-team').textContent = role === 'host' ? 'red' : 'blue';
       show('connected', again ? 'Reconnected!' : role === 'host' ? 'Your friend joined!' : 'Connected!');
-      setTimeout(() => dialog.open && dialog.close(), 1600);
+      // Stay open while there is somebody to add.
+      setTimeout(() => dialog.open && $('.befriend').hidden && dialog.close(), 1600);
     });
     c.on('data', (msg) => {
       if (conn !== c) return;
@@ -184,6 +202,16 @@
       else if (msg?.t === 'nick') {
         window.Football.match.friendName = String(msg.nick || '').slice(0, 16);
         window.Football.controls.update();
+        const before = other?.id;
+        other = { id: String(msg.id || ''), nick: window.Football.match.friendName };
+        offerFriend();
+        // Somebody new to add: make sure the offer is seen.
+        if (other.id !== before && !$('.befriend').hidden && !dialog.open) dialog.showModal();
+      } else if (msg?.t === 'friend') {
+        window.Friends?.offered(msg);
+        offerFriend();
+        // They asked: show it, unless that leaves nothing to do.
+        if (!$('.befriend').hidden && !dialog.open) dialog.showModal();
       } else if (msg?.t !== 'ping') P.receive(msg);
     });
     c.on('close', () => { if (conn === c) lost(); });
@@ -316,6 +344,15 @@
     });
   }
 
+  $('.befriend').addEventListener('click', () => {
+    const card = window.Friends.pair(other.id, other.nick);
+    if (!card || !conn?.open) return; // no nickname yet: the Friends dialog is now open
+    conn.send({ t: 'friend', ...card });
+    offerFriend();
+    const done = $('.befriended');
+    done.textContent = `${other.nick || 'Your opponent'} is in your friends. They show as online once they add you too.`;
+    done.hidden = false;
+  });
   $('.host').addEventListener('click', () => host());
   $('.join-form').addEventListener('submit', (e) => { e.preventDefault(); join(input.value); });
   input.addEventListener('input', () => { input.value = input.value.toUpperCase(); });
@@ -354,6 +391,12 @@
     if (!dialog.open) dialog.showModal();
     join(wanted);
   }
+
+  // A nickname picked during the match: tell the other player, so both can add each other.
+  window.addEventListener('friends:profile', () => {
+    if (conn?.open) conn.send({ t: 'nick', nick: window.Friends.nick, id: window.Friends.id });
+    offerFriend();
+  });
 
   // Requests to play between friends (shared/friends.js).
   window.Friends?.setGame({

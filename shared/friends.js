@@ -8,6 +8,12 @@
   // do they see you online. There is no server of our own: the profile and the
   // friends live in localStorage.
   //
+  // A friend code is not secret, so two friends also agree on a long secret key.
+  // Each time their pages meet again, both prove they hold it (a random challenge
+  // answered with an HMAC), and only then count as online or may ask to play. The
+  // key is made when they become friends from a match by code, or else the first
+  // time they are connected as friends.
+  //
   // A game that can be played online registers itself with Friends.setGame(), and
   // then every online friend gets a Play button.
   const root = new URL('..', document.currentScript.src);
@@ -21,7 +27,7 @@
 
   // --- Saved on this device -------------------------------------------------
 
-  const KEY = { profile: 'joguinhos:profile', friends: 'joguinhos:friends', requests: 'joguinhos:requests', ignored: 'joguinhos:ignored' };
+  const KEY = { profile: 'joguinhos:profile', friends: 'joguinhos:friends', requests: 'joguinhos:requests', ignored: 'joguinhos:ignored', keys: 'joguinhos:keys' };
   const load = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; }
   };
@@ -29,12 +35,15 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage blocked: kept until the page closes */ }
   };
 
-  let profile, friends, requests, ignored;
+  let profile, friends, requests, ignored, keys;
   function read() {
     profile = load(KEY.profile, null); // {id, nick}
     friends = load(KEY.friends, []);   // [{id, nick}]
-    requests = load(KEY.requests, []); // [{id, nick}] added me, or came in an invite link
+    requests = load(KEY.requests, []); // [{id, nick, key?}] added me, or came in an invite link
     ignored = load(KEY.ignored, []);   // [id] not to be asked about again
+    // id -> {key, ok}: ok once the friend is known to have it too. Kept when a
+    // friend is removed, so that adding them again still recognises them.
+    keys = load(KEY.keys, {});
   }
   read();
 
@@ -48,11 +57,30 @@
     return c;
   }
 
+  // --- Secret keys ----------------------------------------------------------
+
+  const SECRET = /^[0-9a-f]{64}$/;
+  const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const randomHex = (length) => hex(crypto.getRandomValues(new Uint8Array(length)));
+
+  function setKey(id, key, ok) {
+    keys[id] = { key, ok };
+    save(KEY.keys, keys);
+  }
+
+  /** Proof that `from` holds the key, answering `to`'s challenge n. */
+  async function sign(key, n, from, to) {
+    const raw = Uint8Array.from(key.match(/../g), (x) => parseInt(x, 16));
+    const k = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${n}|${from}|${to}`)));
+  }
+
   function setNick(raw) {
     const nick = clean(raw);
     if (!nick) return false;
     profile = { id: profile?.id || randomCode(), nick };
     save(KEY.profile, profile);
+    window.dispatchEvent(new Event('friends:profile'));
     connect();
     beat();
     render();
@@ -63,6 +91,8 @@
     if (!CODE.test(id) || id === profile?.id) return false;
     const asked = requests.find((r) => r.id === id);
     if (!friend(id)) friends.push({ id, nick: clean(nick || asked?.nick) });
+    // A key that came with the request, from a match by code, replaces any older one.
+    if (asked?.key) setKey(id, asked.key, true);
     requests = requests.filter((r) => r.id !== id);
     ignored = ignored.filter((x) => x !== id);
     save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
@@ -77,13 +107,15 @@
     requests = requests.filter((r) => r.id !== id);
     if (!ignored.includes(id)) ignored.push(id);
     save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
-    send(id, { t: 'bye' });
+    send(id, { t: 'bye' }, true);
     render();
   }
 
-  function addRequest(id, nick) {
-    if (friend(id) || ignored.includes(id) || id === profile?.id || requests.some((r) => r.id === id)) return;
-    requests = [...requests, { id, nick: clean(nick) }].slice(-20);
+  function addRequest(id, nick, key) {
+    if (friend(id) || ignored.includes(id) || id === profile?.id) return;
+    const asked = requests.find((r) => r.id === id);
+    if (asked && (!key || asked.key === key)) return;
+    requests = [...requests.filter((r) => r !== asked), { id, nick: clean(nick), key: key || asked?.key }].slice(-20);
     save(KEY.requests, requests);
     render();
   }
@@ -93,22 +125,44 @@
   let peer = null;
   let loading = false;
   let listed = 'no';        // 'no' | 'yes' | 'taken' (open in another tab)
-  const links = new Map();  // friend code -> Set of connections, {c, heard, since}
-  const seen = new Map();   // friend code -> {at, playing, waiting}
+  const links = new Map();  // friend code -> Set of connections, {c, heard, since, nonce, verified}
+  const seen = new Map();   // friend code -> {at, playing, waiting, stranger}
   const dialled = new Map();
 
   const linksOf = (id) => links.get(id) || links.set(id, new Set()).get(id);
   const isOnline = (id) => Date.now() - (seen.get(id)?.at || 0) < timing.silent;
 
-  /** Sends to a friend over one open connection. Returns false when there is none. */
-  function send(id, msg) {
+  /** Sends to a friend over one open, verified connection. Returns false when there is none. */
+  function send(id, msg, anyLink = false) {
     // The one heard from last: an older one may be a page the friend has left.
-    const [link] = [...(links.get(id) || [])].filter((l) => l.c.open).sort((a, b) => b.heard - a.heard);
+    const [link] = [...(links.get(id) || [])].filter((l) => l.c.open && (anyLink || l.verified)).sort((a, b) => b.heard - a.heard);
     link?.c.send(msg);
     return !!link;
   }
 
   const hello = () => ({ t: 'hello', nick: profile.nick, playing: game?.title || '' });
+
+  /** Drops every connection to a friend; beat() calls them again. */
+  function hangUp(id) {
+    for (const link of links.get(id) || []) setTimeout(() => link.c.close(), 0);
+    links.delete(id);
+    dialled.delete(id);
+  }
+
+  /** Agrees on a key with a friend if needed, checks it is them, and says hello. */
+  function greet(id, link) {
+    const k = keys[id];
+    // The side with the smaller code makes the key, and repeats it until it is known to have arrived.
+    if (profile.id < id && !k?.ok) {
+      if (!k) setKey(id, randomHex(32), false);
+      link.c.send({ t: 'key', key: keys[id].key });
+    }
+    if (keys[id] && !link.verified) {
+      link.nonce ||= randomHex(16);
+      link.c.send({ t: 'challenge', n: link.nonce });
+    }
+    link.c.send(hello());
+  }
 
   function attach(c) {
     const id = c.peer.slice(PREFIX.length);
@@ -117,31 +171,60 @@
     const drop = () => links.get(id)?.delete(link);
     c.on('open', () => {
       link.heard = Date.now();
-      if (friend(id)) c.send(hello());
+      if (friend(id)) greet(id, link);
     });
-    c.on('data', (msg) => { link.heard = Date.now(); receive(id, msg, c); });
+    c.on('data', (msg) => { link.heard = Date.now(); receive(id, msg, link); });
     c.on('close', drop);
     c.on('error', drop);
   }
 
-  function receive(id, msg, c) {
+  async function receive(id, msg, link) {
     if (!profile || !msg) return;
+    const { c } = link;
     const f = friend(id);
-    if (msg.t === 'pending') {
-      seen.set(id, { at: 0, waiting: true });
-      render();
-    } else if (msg.t === 'bye') {
-      seen.delete(id);
-      // That page is closing: drop its connections, so the next one gets called.
-      for (const link of links.get(id) || []) setTimeout(() => link.c.close(), 0);
-      links.delete(id);
-      dialled.delete(id);
-      gone(id);
+    if (msg.t === 'bye') {
+      if (link.verified) {
+        seen.delete(id);
+        // That page is closing: drop its connections, so the next one gets called.
+        hangUp(id);
+        gone(id);
+      } else {
+        links.get(id)?.delete(link);
+        c.close();
+      }
       render();
     } else if (!f) {
       if (msg.t !== 'hello') return;
       addRequest(id, msg.nick);
       c.send({ t: 'pending' });
+    } else if (msg.t === 'pending') {
+      if (!link.verified) seen.set(id, { at: 0, waiting: true });
+      render();
+    } else if (msg.t === 'key') {
+      const k = keys[id];
+      if (!SECRET.test(msg.key) || (k?.ok && k.key !== msg.key)) return;
+      if (k?.key !== msg.key) link.verified = false;
+      setKey(id, msg.key, true);
+      c.send({ t: 'keyok' });
+      greet(id, link);
+    } else if (msg.t === 'keyok') {
+      if (keys[id]) setKey(id, keys[id].key, true);
+    } else if (msg.t === 'challenge') {
+      if (keys[id] && /^[0-9a-f]{32}$/.test(msg.n)) {
+        const mac = await sign(keys[id].key, msg.n, profile.id, id);
+        if (c.open) c.send({ t: 'proof', mac });
+      }
+    } else if (msg.t === 'proof') {
+      const k = keys[id];
+      if (!k || !link.nonce) return;
+      if (msg.mac === await sign(k.key, link.nonce, id, profile.id)) {
+        link.verified = true;
+        if (!k.ok) setKey(id, k.key, true);
+        if (c.open) c.send(hello());
+      } else if (k.ok && !isOnline(id)) seen.set(id, { at: 0, stranger: true });
+      render();
+    } else if (!link.verified) {
+      // Nothing else counts until they have proved who they are.
     } else if (msg.t === 'hello') {
       const nick = clean(msg.nick);
       if (nick && nick !== f.nick) { f.nick = nick; save(KEY.friends, friends); }
@@ -154,6 +237,45 @@
     } else if (msg.t === 'answer') {
       answered(f, msg);
     }
+  }
+
+  // --- Friends made in a match by code --------------------------------------
+
+  /** Whether the other player in a match (known by friend code) can be added, or added again after their key stopped matching. */
+  const canAdd = (id) => CODE.test(id) && id !== profile?.id && (!friend(id) || !!seen.get(id)?.stranger);
+
+  /**
+   * Adds the other player of a match. Returns what to send them over the match
+   * connection, or null after opening the dialog because there is no nickname yet.
+   */
+  function pair(id, nick) {
+    if (!profile) { open(); return null; }
+    if (!canAdd(id)) return null;
+    const key = requests.find((r) => r.id === id)?.key || randomHex(32);
+    setKey(id, key, false);
+    addFriend(id, nick);
+    setKey(id, key, false); // the friendship is one-sided until they add us too
+    seen.delete(id);
+    hangUp(id);             // verify afresh with this key
+    return { id: profile.id, nick: profile.nick, key };
+  }
+
+  /** The other player of a match added us: theirs arrived over the match connection. */
+  function offered(msg) {
+    const id = String(msg?.id || '');
+    if (!CODE.test(id) || id === profile?.id || !SECRET.test(msg.key)) return;
+    if (!friend(id)) {
+      ignored = ignored.filter((x) => x !== id);
+      save(KEY.ignored, ignored);
+      addRequest(id, msg.nick, msg.key);
+      return;
+    }
+    // Already friends here. A key that arrives over a match replaces a settled one;
+    // if both have just added each other, the smaller code's key stands.
+    if (keys[id]?.ok || keys[id]?.key === msg.key || id < profile.id) setKey(id, msg.key, true);
+    seen.delete(id);
+    hangUp(id);
+    beat();
   }
 
   function loadPeer() {
@@ -204,7 +326,7 @@
     }
     for (const { id } of friends) {
       const set = linksOf(id);
-      for (const link of set) if (link.c.open) link.c.send(hello());
+      for (const link of set) if (link.c.open) greet(id, link);
       if (!set.size && listed === 'yes' && peer.open && now - (dialled.get(id) || 0) >= timing.dial) {
         dialled.set(id, now);
         const c = peer.connect(PREFIX + id, { reliable: true });
@@ -416,7 +538,8 @@
       const on = isOnline(f.id);
       return {
         f, on,
-        status: on ? (s.playing ? `Online · ${s.playing}` : 'Online') : s?.waiting ? 'Has not added you yet' : 'Offline',
+        status: on ? (s.playing ? `Online · ${s.playing}` : 'Online') : s?.waiting ? 'Has not added you yet'
+          : s?.stranger ? 'Not recognised. Play a match by code to reconnect.' : 'Offline',
         play: on && !!game && !busy && !outgoing,
       };
     }).sort((a, b) => b.on - a.on || nameOf(a.f).localeCompare(nameOf(b.f)));
@@ -491,7 +614,7 @@
   });
   window.addEventListener('pagehide', (e) => {
     if (e.persisted) return;
-    for (const id of links.keys()) send(id, { t: 'bye' });
+    for (const id of links.keys()) send(id, { t: 'bye' }, true);
     peer?.destroy();
   });
   // Back from another app: don't count the time away as silence, and check at once.
@@ -502,7 +625,12 @@
     beat();
   });
 
-  window.Friends = { setGame, timing, get nick() { return profile?.nick || ''; } };
+  window.Friends = {
+    setGame, timing, canAdd, pair, offered,
+    get nick() { return profile?.nick || ''; },
+    get id() { return profile?.id || ''; },
+    wasAskedBy: (id) => requests.some((r) => r.id === id),
+  };
 
   // Opened from a friend's invite link: offer to add them.
   const params = new URLSearchParams(location.search);
