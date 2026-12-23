@@ -59,17 +59,18 @@
       : 'Plan your moves, then press Go';
 
     const planning = phase === 'plan';
-    goButton.disabled = !planning || locked;
-    goButton.classList.toggle('ready', planning && !locked && moves > 0);
+    const needsPass = planning && !locked && F.passMissing();
+    goButton.disabled = !planning || locked || needsPass;
+    goButton.classList.toggle('ready', planning && !locked && !needsPass && moves > 0);
     goButton.classList.toggle('goal', phase === 'goal');
     goButton.classList.toggle('running', phase === 'run' || phase === 'out');
-    goButton.classList.toggle('waiting', planning && locked);
-    const label = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : 'Go';
+    goButton.classList.toggle('waiting', planning && (locked || needsPass));
+    const label = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
     goButton.querySelector('.label').textContent = label;
     const badge = goButton.querySelector('.badge');
     badge.hidden = !goButton.classList.contains('ready');
     badge.textContent = moves;
-    goButton.setAttribute('aria-label', planning
+    goButton.setAttribute('aria-label', planning && !needsPass
       ? (moves ? `Play ${moves} planned move${moves === 1 ? '' : 's'}` : 'Play the turn with no planned moves')
       : label);
     if (phase !== 'run') goButton.style.setProperty('--progress', 0);

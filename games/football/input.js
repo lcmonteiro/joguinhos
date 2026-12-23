@@ -42,11 +42,10 @@
 
   /** The element of yours under a point: the ball (when you have it) or one of your players. */
   function pick(pt) {
-    // A thrower or a kick-off taker can't move, so touching him picks up his ball.
-    const { me, throwIn, kicker } = F.match;
-    const still = throwIn || kicker;
-    const own = players.filter((p) => p.team === me && p !== still).map((p) => [p, p, PLAYER_TOUCH]);
-    if (F.holder()?.team === me) own.push(['ball', ball, still ? PLAYER_TOUCH : BALL_TOUCH]);
+    // A thrower can't move, so touching him picks up the ball on his head.
+    const { me, throwIn } = F.match;
+    const own = players.filter((p) => p.team === me && p !== throwIn).map((p) => [p, p, PLAYER_TOUCH]);
+    if (F.holder()?.team === me) own.push(['ball', ball, throwIn ? PLAYER_TOUCH : BALL_TOUCH]);
     return nearestAt(pt, own);
   }
 

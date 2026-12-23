@@ -29,7 +29,7 @@
     ballPlan: null,              // { x, y } or null: a pass or shot
     selected: null,              // a player, 'ball' or null
     throwIn: null,               // the player about to take a throw-in, ball on his head
-    kicker: null,                // the player about to take a kick-off: he can only pass
+    kicker: null,                // the player about to take a kick-off: the ball has to be passed
     zone: null,                  // { x, y, team }: for a restart turn, only `team` may come near
     run: null,                   // the turn being played out (see turn.js)
     // The team you control: blue ('home') alone or as the host of an online match,
@@ -80,7 +80,7 @@
    * Returns { x, y } or null when the player would not move.
    */
   function limitPlayer(p, tx, ty) {
-    if (p === match.throwIn || p === match.kicker) return null; // he throws or passes before he moves
+    if (p === match.throwIn) return null; // he throws before he moves
     const end = sweep(p, tx, ty, {
       maxDistance: MAX_MOVE,
       inside: (x, y) => playerOk(p, x, y),
@@ -146,6 +146,9 @@
   const kickoffMate = () => nearest(
     players.filter((p) => p.team === match.kicker.team && p !== match.kicker && !p.keeper), ball.x, ball.y,
   );
+
+  /** It is your kick-off and no pass is planned yet: Go waits for it. */
+  const passMissing = () => match.kicker?.team === match.me && !match.ballPlan;
 
   /** What happens to the ball when it has to be played and nothing was planned. */
   function forcedBall() {
@@ -261,6 +264,6 @@
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, BACK_OFF },
     match, other, holder, spotOf, onPitch, clampToPitch,
-    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, clearPlans, kickoff, ballIsOut, restart,
+    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

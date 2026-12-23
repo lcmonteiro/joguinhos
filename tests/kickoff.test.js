@@ -28,34 +28,44 @@ describe('kick-off', { timeout: 120000 }, () => {
   }, team);
 
   for (const team of ['home', 'away']) {
-    it(`has the ${team} kicker face his own half and only pass`, async () => {
+    it(`has the ${team} kicker face his own half and pass it there`, async () => {
       const page = await site.phone(site.GAME);
       const result = await kickOff(page, team);
       assert.equal(result.team, team);
       assert.ok(result.beyondBall > 0, 'the ball is in front of him, towards his half');
       assert.equal(result.facing, 1);
-      assert.equal(result.move, null);
+      assert.ok(result.move, 'he may plan a run of his own');
       assert.ok(result.forward >= 0, 'the ball cannot be played forward');
       assert.ok(result.mate, 'with no target it goes to a team-mate');
     });
   }
 
-  it('passes the ball even when nothing was planned', async () => {
+  it('keeps Go disabled until the pass is planned, then lets the taker run too', async () => {
     const page = await site.phone(site.GAME);
+    assert.ok(await page.isDisabled('.go'));
     const after = await page.evaluate(() => {
-      const { players, ball } = window.FootballScene.scene;
-      const kicker = window.Football.match.kicker;
+      const F = window.Football;
+      const { ball } = window.FootballScene.scene;
+      const kicker = F.match.kicker;
       const from = { x: ball.x, y: ball.y };
+      const start = { x: kicker.x, y: kicker.y };
+      const early = window.FootballPlay.playInstant();
+      F.setPlayerPlan(kicker, kicker.x, kicker.y + 100);
+      F.setBallPlan(ball.x - 100, ball.y - 40);
+      F.controls.update();
+      const enabled = !document.querySelector('.go').disabled;
       window.FootballPlay.playInstant();
       return {
-        moved: Math.hypot(ball.x - from.x, ball.y - from.y),
-        holder: players.indexOf(window.Football.holder()),
-        kicker: players.indexOf(kicker),
-        left: window.Football.match.kicker,
+        early, enabled,
+        passed: Math.hypot(ball.x - from.x, ball.y - from.y),
+        ran: Math.hypot(kicker.x - start.x, kicker.y - start.y),
+        left: F.match.kicker,
       };
     });
-    assert.ok(after.moved > 40);
-    assert.notEqual(after.holder, after.kicker);
+    assert.equal(after.early, false);
+    assert.ok(after.enabled);
+    assert.ok(after.passed > 40);
+    assert.ok(after.ran > 40);
     assert.equal(after.left, null);
   });
 });
