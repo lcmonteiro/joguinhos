@@ -16,6 +16,7 @@
   const OUT_REACH = B + 6;       // how far past a line a pass or shot can be aimed
   const BACK_OFF = 60;           // how far opponents stand from a restart
   const THROW_AHEAD = 100;       // a throw-in with no target goes this far straight in
+  const KICKOFF_MIN = 50;        // a kick-off pass goes at least this far: it can't be a dribble
 
   const kickoffSpots = players.map((p) => ({ x: p.x, y: p.y }));
   const spotOf = (p) => kickoffSpots[players.indexOf(p)];
@@ -28,6 +29,7 @@
     ballPlan: null,              // { x, y } or null: a pass or shot
     selected: null,              // a player, 'ball' or null
     throwIn: null,               // the player about to take a throw-in, ball on his head
+    kickoffBy: null,             // the player about to kick off, who has to pass
     zone: null,                  // { x, y, team }: for a restart turn, only `team` may come near
     run: null,                   // the turn being played out (see turn.js)
     // The team you control: blue ('home') alone or as the host of an online match,
@@ -78,7 +80,8 @@
    * Returns { x, y } or null when the player would not move.
    */
   function limitPlayer(p, tx, ty) {
-    if (p === match.throwIn) return null; // he throws before he moves
+    // A thrower, or whoever kicks off, plays the ball before he moves.
+    if (p === match.throwIn || p === match.kickoffBy) return null;
     const end = sweep(p, tx, ty, {
       maxDistance: MAX_MOVE,
       inside: (x, y) => playerOk(p, x, y),
@@ -117,23 +120,40 @@
   /**
    * Limits a wish "the ball goes to (tx, ty)". Players don't limit the path that
    * can be planned; one who is in the way when it plays out stops the ball (turn.js).
-   * Returns { x, y } or null when the ball would not move.
+   * Returns { x, y } or null when the ball would not move (or, at a kick-off,
+   * would not move far enough to be a pass).
    */
-  const limitBall = (tx, ty) => sweepBall(tx, intoPitch(ty), []);
+  function limitBall(tx, ty) {
+    const to = allowed(tx, ty);
+    const end = sweepBall(to.x, to.y, []);
+    return end && match.kickoffBy && dist(ball, end) < KICKOFF_MIN ? null : end;
+  }
 
-  /** A throw-in can't be thrown outwards: keeps its target on the pitch side of the thrower. */
-  function intoPitch(ty) {
-    if (!match.throwIn) return ty;
-    return match.throwIn.y < FIELD.cy ? Math.max(ty, ball.y) : Math.min(ty, ball.y);
+  /**
+   * A throw-in can't be thrown outwards: its target stays on the pitch side of the
+   * thrower. A kick-off is played forwards by a player who faces his own half.
+   */
+  function allowed(tx, ty) {
+    const { throwIn, kickoffBy } = match;
+    if (throwIn) return { x: tx, y: throwIn.y < FIELD.cy ? Math.max(ty, ball.y) : Math.min(ty, ball.y) };
+    if (kickoffBy) return { x: S.TEAMS[kickoffBy.team].dir > 0 ? Math.min(tx, ball.x) : Math.max(tx, ball.x), y: ty };
+    return { x: tx, y: ty };
   }
 
   /** Where the ball goes when a throw-in is played with no target: straight in. */
   const straightThrow = () => limitBall(ball.x, ball.y + (ball.y < FIELD.cy ? THROW_AHEAD : -THROW_AHEAD));
 
+  /** The team-mate nearest to the ball, who gets the kick-off pass when none was planned. */
+  const kickoffReceiver = () => nearest(
+    players.filter((p) => p !== match.kickoffBy && p.team === match.kickoffBy.team && !p.keeper), ball.x, ball.y,
+  );
+  const kickoffPass = () => { const to = kickoffReceiver(); return limitBall(to.x, to.y); };
+
   /** Where the ball would be stopped on its way to (tx, ty), with everybody standing still. */
   function firstStop(tx, ty) {
     const passer = holder();
-    return sweepBall(tx, intoPitch(ty), players.filter((p) => p !== passer));
+    const to = allowed(tx, ty);
+    return sweepBall(to.x, to.y, players.filter((p) => p !== passer));
   }
 
   function setPlayerPlan(p, x, y) {
@@ -162,10 +182,13 @@
     ball.z = 0;
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
-    // The team kicking off starts with a forward next to the ball.
+    // A forward of the team kicking off stands just across the halfway line, facing
+    // his own half with the ball in front of him.
     const forward = players.filter((p) => p.team === team && !p.keeper)[3];
-    forward.x = FIELD.cx + (team === 'home' ? -1 : 1) * (CONTACT + 1);
+    forward.x = FIELD.cx + S.TEAMS[team].dir * (CONTACT + 1);
     forward.y = FIELD.cy;
+    forward.heading = Math.atan2(0, -S.TEAMS[team].dir);
+    match.kickoffBy = forward;
   }
 
   // --- Restart after the ball goes out --------------------------------------
@@ -179,6 +202,7 @@
   function restart(team) {
     ball.z = 0;
     match.throwIn = null;
+    match.kickoffBy = null;
     match.zone = null;           // everybody has to be able to step away first
     const sideLine = (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B)
       && ball.x >= FIELD.left - B && ball.x <= FIELD.right + B;
@@ -232,6 +256,6 @@
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, BACK_OFF },
     match, other, holder, spotOf, onPitch, clampToPitch,
-    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, straightThrow, clearPlans, kickoff, ballIsOut, restart,
+    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, straightThrow, kickoffReceiver, kickoffPass, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

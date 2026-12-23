@@ -28,8 +28,10 @@
   /** Turns the current plans into a turn ready to be played, and clears them. */
   function create() {
     const { plans } = F.match;
-    // A throw-in is always thrown: with no target it goes straight in.
-    const ballPlan = F.match.ballPlan || (F.match.throwIn ? F.straightThrow() : null);
+    // A throw-in is always thrown (with no target, straight in), and a kick-off is
+    // always passed (with no target, to the nearest team-mate).
+    const { throwIn, kickoffBy } = F.match;
+    const ballPlan = F.match.ballPlan || (throwIn ? F.straightThrow() : kickoffBy ? F.kickoffPass() : null);
     const owner = F.holder();
     const run = {
       t: 0,
@@ -44,14 +46,15 @@
       moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y })),
       ball: ballPlan && {
         passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false,
-        // A throw-in is never a shot.
-        shot: !F.match.throwIn && isShot(owner, ballPlan),
+        // A throw-in or a kick-off is never a shot.
+        shot: !throwIn && !kickoffBy && isShot(owner, ballPlan),
       },
     };
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
     F.clearPlans();
     F.match.throwIn = null;
+    F.match.kickoffBy = null;
     return run;
   }
 
