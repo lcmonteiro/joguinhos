@@ -6,7 +6,8 @@
    scrollable), and overscroll stops pull-to-refresh. */
 :root:has(.game-page) { overscroll-behavior: none; }
 .game-page { padding: 0.5rem; gap: 0.5rem; min-height: 100dvh; }
-.game-page #game { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.game-page, .game-page #game { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.game-page dialog { touch-action: pan-y; user-select: text; -webkit-user-select: text; overscroll-behavior: contain; }
 .game-page #game {
   --board-w: min(100vw - 1rem, (100dvh - 8.5rem) * 0.65);
   width: var(--board-w);
