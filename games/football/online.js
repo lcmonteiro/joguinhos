@@ -32,6 +32,7 @@
   // How often to check the link, and how long to wait for things (ms).
   const timing = { beat: 2000, silent: 8000, retry: 8000, giveUp: 60000 };
   let beatTimer = null;
+  let listing = null; // {resolve, reject} of the host() waiting for its code
 
   // --- Dialog ---------------------------------------------------------------
 
@@ -135,6 +136,9 @@
     const wasOnline = !!P.online;
     const [c, p] = [conn, peer];
     conn = peer = null;
+    listing?.reject(new Error(message || 'The match was cancelled.'));
+    listing = null;
+    delete window.Football.match.friendName;
     state = 'idle';
     role = null;
     clearInterval(beatTimer);
@@ -167,6 +171,7 @@
         clearInterval(beatTimer);
         beatTimer = setInterval(beat, timing.beat);
       }
+      send({ t: 'nick', nick: window.Friends?.nick || '' });
       $('.me-team').textContent = role === 'host' ? 'blue' : 'red';
       $('.them-team').textContent = role === 'host' ? 'red' : 'blue';
       show('connected', again ? 'Reconnected!' : role === 'host' ? 'Your friend joined!' : 'Connected!');
@@ -176,7 +181,10 @@
       if (conn !== c) return;
       lastHeard = Date.now();
       if (msg?.t === 'bye') teardown(LEFT);
-      else if (msg?.t !== 'ping') P.receive(msg);
+      else if (msg?.t === 'nick') {
+        window.Football.match.friendName = String(msg.nick || '').slice(0, 16);
+        window.Football.controls.update();
+      } else if (msg?.t !== 'ping') P.receive(msg);
     });
     c.on('close', () => { if (conn === c) lost(); });
     c.on('error', () => { if (conn === c) lost(); });
@@ -242,6 +250,8 @@
     mine.on('open', () => {
       if (peer !== mine || state !== 'hosting') return;
       $('.code').textContent = code;
+      listing?.resolve(code);
+      listing = null;
       show('share', '');
     });
     mine.on('connection', (c) => {
@@ -274,6 +284,7 @@
     $('.code').textContent = '';
     show('idle', 'Setting up…');
     try { await loadPeer(); } catch (e) { return teardown(e.message); }
+    if (state !== 'hosting' || peer) return; // cancelled, or started again, meanwhile
     code = randomCode();
     openHostPeer();
     clearInterval(beatTimer);
@@ -337,13 +348,32 @@
     beat();
   });
 
+  /** Joins the match with this code, showing how it goes. */
+  function joinShown(wanted) {
+    input.value = String(wanted).toUpperCase().slice(0, CODE_LENGTH);
+    if (!dialog.open) dialog.showModal();
+    join(wanted);
+  }
+
+  // Requests to play between friends (shared/friends.js).
+  window.Friends?.setGame({
+    id: 'football',
+    title: 'Football',
+    busy: () => !!P.online || state === 'joining',
+    /** Hosts a new match and resolves with its code once a friend can join it. */
+    host() {
+      teardown();
+      const ready = new Promise((resolve, reject) => { listing = { resolve, reject }; });
+      host();
+      return ready;
+    },
+    join(wanted) { teardown(); joinShown(wanted); },
+    cancel() { if (state === 'hosting') teardown(); },
+  });
+
   // Opened from a friend's link: join straight away.
   const joinCode = new URLSearchParams(location.search).get('join');
-  if (joinCode) {
-    input.value = joinCode.toUpperCase().slice(0, CODE_LENGTH);
-    dialog.showModal();
-    join(joinCode);
-  }
+  if (joinCode) joinShown(joinCode);
 
   // Test hook: the connection's state, and its timings.
   window.FootballOnline = { timing, get state() { return state; } };

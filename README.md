@@ -22,6 +22,7 @@ index.html            Launcher page that lists every game
 shared/
   engine.js           Game loop, keyboard and pointer input, collision and storage helpers
   theme.js            Light and dark mode, shared by every page
+  friends.js          Nickname, friends and requests to play (friends.css styles it)
   physics/            Simple physics for round things: paths that stop at obstacles, pushing apart
   style.css           Shared styles for the launcher and game pages
 games/
@@ -39,6 +40,16 @@ games/
 2. Change the title in its `index.html` and write the game in `game.js`. Engine helpers are on `window.Engine`.
 3. Add an entry for it in `games/games.js`. An `art` field with an inline SVG gives its card a picture; without it the card shows the emoji.
 4. Give it colours for light and dark mode (see below). The template already does.
+
+## Friends
+
+Every page has a **Friends** button (`shared/friends.js`). Pick a nickname there, then send your invite link or type a friend's 8-character code. Friendship goes both ways: somebody who adds you shows up as a request until you add them too.
+
+A friend is **Online** while they have any page of the site open (there are no notifications when it is closed). In a game that supports it, online friends have a **Play** button: the other one gets a request to accept or reject, and accepting opens the match.
+
+The nickname, code and friends are kept in the browser (`localStorage`), so clearing its data loses them. PeerJS's free broker carries the first handshake. It does not reserve codes: while you are offline, somebody who knows your code could use it.
+
+To support requests in a new game, load `shared/friends.js` and call `Friends.setGame({ id, title, busy(), host(), join(code), cancel() })`, where `host()` resolves with a match code (see `games/football/online.js`).
 
 ## Light and dark mode
 
