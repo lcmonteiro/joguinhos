@@ -81,3 +81,18 @@ test('only one red player goes to the ball, wherever it is', async () => {
   });
   assert.deepStrictEqual(crowded, []);
 });
+
+test('another bot can be added and picked', async () => {
+  const page = await server.phone(`${server.GAME}?bot=still`);
+  const planned = await page.evaluate(() => {
+    const F = window.Football;
+    F.bots.add('still', { plan() {} });
+    F.match.kicker = null;
+    window.FootballPlay.planCpu();
+    const still = F.match.plans.size;
+    F.bots.add('still', F.bots.variant('casas', { settings: { shootFrom: 0 } }));
+    window.FootballPlay.planCpu();
+    return [still, F.match.plans.size > 0];
+  });
+  assert.deepStrictEqual(planned, [0, true]);
+});
