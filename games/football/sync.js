@@ -55,6 +55,7 @@
       pos: players.map((p) => [p.x, p.y]),
       ball: [ball.x, ball.y],
       throwIn: players.indexOf(match.throwIn), // -1 when there is none
+      kickoff: players.indexOf(match.kickoffTaker),
       zone: match.zone,
       score, turn, phase, scorer, resumed,
     });
@@ -99,6 +100,8 @@
     match.run = null;
     match.throwIn = players[msg.throwIn] || null;
     match.zone = msg.zone || null;
+    match.kickoffTaker = players[msg.kickoff] || null;
+    if (match.kickoffTaker) match.kickoffTaker.heading = match.kickoffTaker.team === 'home' ? Math.PI : 0;
     if (match.throwIn) match.throwIn.heading = match.throwIn.y < S.FIELD.cy ? Math.PI / 2 : -Math.PI / 2;
     if (msg.phase === 'plan') {
       if (!keepPlans) F.clearPlans();
