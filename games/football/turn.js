@@ -14,6 +14,11 @@
   const TURN_RATE = 14;          // how fast a player turns (radians per second)
   const BAR = 30;                // a ball higher than this goes over a goal, not into it
 
+  // How far along a pass or shot is at u (0..1) of the turn. It leaves the foot at
+  // full speed and slows to a stop: its speed is the parabola 1.5 * (1 - u * u),
+  // so it peaks as high as a player's run of the same length, but at the start.
+  const kicked = (u) => (3 * u - u * u * u) / 2;
+
   /** Turns the current plans into a turn ready to be played, and clears them. */
   function create() {
     const { plans } = F.match;
@@ -66,8 +71,9 @@
 
     const b = run.ball;
     if (b && !b.stopped) {
-      const x = lerp(b.sx, b.tx, s);
-      const y = lerp(b.sy, b.ty, s);
+      const k = kicked(Math.min(1, run.t / TURN_SECONDS));
+      const x = lerp(b.sx, b.tx, k);
+      const y = lerp(b.sy, b.ty, k);
       // The ball stops when it meets a player, other than the one who played it,
       // unless they meet so hard that it flies up.
       const hit = firstHit(ball, x, y, players.filter((p) => p !== b.passer));
