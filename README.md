@@ -85,7 +85,7 @@ A keeper without the ball always faces it, so he steps sideways or back without 
 The red team follows the basic ideas of football, so that children can learn positioning by watching it:
 
 - **With the ball, "casa grande" (a big house):** it spreads out, with a player on each wing and one ahead or behind, and the others move into empty space where a pass can reach them. It passes to a free team-mate further forward, passes back or sideways when pressed, and otherwise runs into the space ahead. Close to goal it shoots.
-- **Without the ball, "casa pequena" (a small house):** the nearest player presses, and the others close up between the ball and their goal, one covering behind the presser.
+- **Without the ball, "casa pequena" (a small house):** the nearest player presses, and the others close up between the ball and their goal, one covering behind the presser. The other two mark by zone: an opponent who comes into a zone is marked close, from the goal side.
 
 It only looks at where everybody is, never at your plans.
 

@@ -41,3 +41,12 @@ test('red does not look at the blue plans', async () => {
   const withPlan = await redPlans(page, { team: 'home', number: 4, x: 420, y: 260 }, true);
   assert.deepStrictEqual(withPlan, without);
 });
+
+test('red marks an opponent in its zone from the goal side', async () => {
+  const page = await server.phone(server.GAME);
+  const forward = { x: 560, y: 120 };
+  await page.evaluate((at) => Object.assign(window.FootballScene.scene.players[1], at), forward);
+  const plans = await redPlans(page, { team: 'home', number: 4, x: 420, y: 260 });
+  const marker = plans.find((s) => Math.hypot(s.x - forward.x, s.y - forward.y) < 40);
+  assert.ok(marker && marker.x > forward.x, JSON.stringify(plans));
+});

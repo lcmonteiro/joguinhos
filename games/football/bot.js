@@ -5,7 +5,9 @@
   // - with the ball, "casa grande" (a big house): spread across the width and the
   //   length of the pitch, and move into empty space where a pass can reach you;
   // - without it, "casa pequena" (a small house): close together between the ball
-  //   and your own goal, one player pressing and another covering behind.
+  //   and your own goal, one player pressing and another covering behind. The
+  //   other two mark by zone: an opponent who comes into a zone is marked close,
+  //   from the goal side.
   //
   // It only looks at where everybody is now, never at the blue team's plans.
   const F = window.Football;
@@ -21,6 +23,10 @@
   const WING = 65;               // how far in from the side line a wide player stands
   const FREE = 55;               // a team-mate with no opponent this close is free
   const PRESSED = 90;            // an opponent this close to the ball is pressing
+  const ZONE = 190;              // how far from the middle of his zone a defender goes to mark
+  const MARK = 34;               // how close he stands to the opponent he marks
+  const BEHIND = 130;            // an opponent this far behind the ball is left alone
+  const GOAL = { x: FIELD.right, y: FIELD.cy }; // the goal red defends
 
   const foes = () => players.filter((p) => p.team !== CPU);
   /** How far the nearest opponent is from a spot. */
@@ -75,11 +81,38 @@
     ];
   }
 
-  /** "Casa pequena": a cover behind the presser and a narrow line behind that. */
-  function smallHouse() {
+  /** The point `gap` from `from` on the way to the goal red defends. */
+  function goalSide(from, gap) {
+    const t = Math.min(1, gap / (dist(from, GOAL) || 1));
+    return inside(lerp(from.x, GOAL.x, t), lerp(from.y, GOAL.y, t));
+  }
+
+  /**
+   * "Casa pequena", marking by zone: one covers on the ball's way to goal, and two
+   * hold a zone each behind him. An opponent in a zone is marked from the goal
+   * side, so that he is never left far away with a clear run at goal.
+   */
+  function defend(defenders, owner) {
     const middle = lerp(FIELD.cy, ball.y, 0.45);
-    const at = (back, y) => ({ x: clamp(ball.x + back, FIELD.left + 60, FIELD.right - 60), y });
-    return [at(75, lerp(FIELD.cy, ball.y, 0.7)), at(150, middle - 60), at(150, middle + 60)];
+    const zone = (y) => ({ x: clamp(ball.x + 150, FIELD.left + 60, FIELD.right - 90), y });
+    const cover = goalSide(ball, 80);
+    const pairs = assign(defenders, [cover, zone(middle - 90), zone(middle + 90)]);
+    const targets = new Map(pairs);
+    const free = pairs.filter(([, place]) => place !== cover);
+    // The opponents off the ball, the nearest to goal first.
+    const threats = foes()
+      .filter((q) => !q.keeper && q !== owner && dist(q, ball) > CONTACT + 8 && q.x > ball.x - BEHIND)
+      .sort((a, b) => dist(a, GOAL) - dist(b, GOAL));
+    for (const q of threats) {
+      let near = -1;
+      free.forEach(([, place], i) => {
+        if (dist(place, q) < ZONE && (near < 0 || dist(place, q) < dist(free[near][1], q))) near = i;
+      });
+      if (near < 0) continue;
+      const [[p]] = free.splice(near, 1);
+      targets.set(p, goalSide(q, MARK));
+    }
+    for (const [p, place] of targets) setPlayerPlan(p, place.x, place.y);
   }
 
   /**
@@ -186,10 +219,11 @@
       return;
     }
 
-    // Without the ball: the nearest presses it, the others close the way to goal.
+    // Without the ball: the nearest goes for it, getting goal side first, and the others mark.
     const [presser, ...others] = [...field].sort((a, b) => dist(a, ball) - dist(b, ball));
-    setPlayerPlan(presser, ball.x, ball.y);
-    for (const [p, place] of assign(others, smallHouse())) setPlayerPlan(p, place.x, place.y);
+    const press = presser.x > ball.x ? ball : goalSide(ball, CONTACT - 6);
+    setPlayerPlan(presser, press.x, press.y);
+    defend(others, owner);
   }
 
   F.bot = { plan };
