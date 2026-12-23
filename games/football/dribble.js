@@ -4,7 +4,7 @@
   // While it is away from his feet, an opponent close to it can take it.
   const F = window.Football;
   const S = window.FootballScene;
-  const { dist, lerp, angleDiff, nearest } = window.Physics;
+  const { dist, lerp, smoothstep, angleDiff, nearest } = window.Physics;
   const { BALL_R: B, scene } = S;
   const { players, ball } = scene;
   const { CONTACT, POSSESS } = F.constants;
@@ -14,6 +14,7 @@
   const TOUCH_REACH = 24;        // how far a touch pushes the ball ahead of the player's feet
   const STEAL_REACH = CONTACT + 14; // an opponent this close to a loose ball can take it
   const STEAL_WAIT = 0.15;       // seconds after the ball changes feet before it can again
+  const RECEIVE = 0.5;           // seconds to bring a ball won on the run round in front of him
   const CLOSE = 0.25;            // in the last moments of a turn he gathers the ball to his foot
 
   /** The dribble of player p for the rest of his move, or null when he is not going anywhere. */
@@ -30,6 +31,7 @@
       reach: dist(p, ball),
       to: Math.atan2(m.ty - p.y, m.tx - p.x),            // where he is heading
       after,                                             // no stealing before this time
+      since: run.t,                                      // when he got the ball (0: had it already)
     };
   }
 
@@ -43,12 +45,17 @@
     const open = Math.max(0, Math.min(1, (run.end - run.t) / CLOSE));
     // A quick push away, then he closes in on it again.
     const push = open * (phaseOfTouch < 0.35 ? Math.sin((phaseOfTouch / 0.35) * (Math.PI / 2)) : (1 - phaseOfTouch) / 0.65);
-    // The first touch also brings the ball round in front of him.
-    const turned = Math.max(1 - open, Math.min(1, done * d.touches * 3));
+    // The first touch also brings the ball round in front of him. A ball won during
+    // the turn (a pass received, a steal) comes round calmly, over RECEIVE seconds.
+    const control = d.since > 0
+      ? smoothstep(Math.min(1, (run.t - d.since) / RECEIVE))
+      : Math.min(1, done * d.touches * 3);
+    const turned = Math.max(1 - open, control);
     // In front of him: the way he is facing right now.
     const to = p.heading ?? d.to;
     const angle = d.from + angleDiff(d.from, to) * turned;
-    const reach = lerp(d.reach, CONTACT + 1, turned) + TOUCH_REACH * push;
+    // He only touches it ahead once it is under control.
+    const reach = lerp(d.reach, CONTACT + 1, turned) + TOUCH_REACH * push * (d.since > 0 ? control : 1);
     let x = p.x + Math.cos(angle) * reach;
     let y = p.y + Math.sin(angle) * reach;
     if (!ballOk(x, y)) ({ x, y } = clampToPitch(x, y, B));
