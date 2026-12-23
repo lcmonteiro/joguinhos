@@ -81,6 +81,9 @@ describe('friends', { timeout: 600000 }, () => {
       await h.closeDialogs(b);
       await h.openFriends(a);
       await a.click(`${FRIENDS} li .play`);
+      // One menu: while a friend is being asked, there is no match code to show.
+      await b.waitForSelector('.friends-ask[open]');
+      assert.equal(await a.locator('.online-panel').isVisible(), false);
       await b.click('.friends-ask[open] .accept');
       await h.online(a, 'connected');
       await h.online(b, 'connected');
@@ -116,7 +119,7 @@ describe('friends', { timeout: 600000 }, () => {
     await h.setNick(b, 'Rui');
     await h.matchByCode(a, b, site.GAME);
 
-    await a.click('.online-dialog[open] .befriend');
+    await a.click('.friends-dialog[open] .befriend');
     await b.click('.befriend:text-is("Accept Ana as a friend")');
 
     for (const page of [a, b]) {

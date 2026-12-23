@@ -36,8 +36,9 @@
 /* In a game's top bar there is only room for the symbol, next to the game's own buttons. */
 .game-page .friends-open { width: 2.5rem; padding: 0; margin-left: auto; margin-right: 0.5rem; }
 .game-page .friends-open .friends-label { display: none; }
-.game-page .friends-open ~ .online-open { margin-left: 0; }
-.game-page .online-open ~ .friends-open { margin-left: 0; }
+/* A match by code: green while connected, orange while reconnecting. */
+.friends-open.live::before { content: ""; position: absolute; right: 0.1rem; bottom: 0.1rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #22c55e; }
+.friends-open.lost { color: #d97706; }
 
 .launcher header { grid-template-columns: 1fr auto auto; }
 

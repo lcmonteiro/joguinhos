@@ -124,11 +124,10 @@ const online = (page, state) => page.waitForFunction((s) => window.FootballOnlin
 
 /** The host shares a code and the guest joins with it. Both end up in the match. */
 async function matchByCode(host, guest, game) {
-  await closeDialogs(host);
-  await host.click('.online-open');
-  await host.click('.online-dialog .host');
-  await host.waitForFunction(() => document.querySelector('.online-dialog .code').textContent.length === 5);
-  const code = await host.textContent('.online-dialog .code');
+  await openFriends(host);
+  await host.click('.online-panel .host');
+  await host.waitForFunction(() => document.querySelector('.online-panel .code').textContent.length === 5);
+  const code = await host.textContent('.online-panel .code');
   await guest.goto(`${game}?join=${code}`);
   await online(guest, 'connected');
   await online(host, 'connected');

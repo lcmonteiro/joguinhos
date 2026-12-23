@@ -30,8 +30,8 @@ describe('online match by code', { timeout: 600000 }, () => {
 
   it('ends the match for both when one leaves', async () => {
     const { host, guest } = await match();
-    await guest.click('.online-open');
-    await guest.click('.online-dialog .leave');
+    await h.openFriends(guest);
+    await guest.click('.online-panel .leave');
     await h.online(host, 'idle');
     await host.waitForSelector('text=The other player left');
   });

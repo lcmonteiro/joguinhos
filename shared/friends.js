@@ -15,7 +15,9 @@
   // time they are connected as friends.
   //
   // A game that can be played online registers itself with Friends.setGame(), and
-  // then every online friend gets a Play button.
+  // then every online friend gets a Play button. It can also put its own panel
+  // (playing by code) below the friends, with Friends.mount(), so that there is one
+  // menu for everything online.
   const root = new URL('..', document.currentScript.src);
   const PEER_SCRIPT = new URL('shared/vendor/peerjs.min.js', root).href;
   const PREFIX = 'joguinhos-user-';
@@ -96,6 +98,7 @@
     requests = requests.filter((r) => r.id !== id);
     ignored = ignored.filter((x) => x !== id);
     save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
+    window.dispatchEvent(new Event('friends:change'));
     beat();
     render();
     return true;
@@ -107,6 +110,7 @@
     requests = requests.filter((r) => r.id !== id);
     if (!ignored.includes(id)) ignored.push(id);
     save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
+    window.dispatchEvent(new Event('friends:change'));
     send(id, { t: 'bye' }, true);
     render();
   }
@@ -249,7 +253,7 @@
    * connection, or null after opening the dialog because there is no nickname yet.
    */
   function pair(id, nick) {
-    if (!profile) { open(); return null; }
+    if (!profile) { open(); nickInput.focus(); return null; }
     if (!canAdd(id)) return null;
     const key = requests.find((r) => r.id === id)?.key || randomHex(32);
     setKey(id, key, false);
@@ -474,7 +478,8 @@
         <span>Your code <b></b></span>
         <button type="button" class="share">Share invite link</button>
       </div>
-    </div>`);
+    </div>
+    <div class="game-panel" hidden></div>`);
 
   const ask = el('dialog', 'friends-dialog friends-ask', `
     <h2></h2>
@@ -510,6 +515,39 @@
 
   let removing = null; // friend whose ✕ was tapped once
   let drawn = '';
+  let title = 'Friends';
+
+  // --- The game's own panel -------------------------------------------------
+
+  const slot = $('.game-panel');
+
+  /**
+   * Puts a game's panel in the dialog, below the friends, and renames the menu.
+   * The dialog moves inside `within`, to take on the game's colours.
+   */
+  function mount(panel, { within, heading }) {
+    title = heading;
+    $('h2').textContent = heading;
+    slot.appendChild(panel);
+    slot.hidden = false;
+    within.appendChild(dialog);
+    render();
+  }
+
+  /**
+   * While a match is being set up or played, the game's panel goes to the top.
+   * `hidden` takes it away altogether.
+   */
+  function arrange({ active, hidden, link }) {
+    const before = active ? $('.nick-form') : null;
+    if (slot.nextElementSibling !== before) dialog.insertBefore(slot, before);
+    slot.hidden = hidden;
+    openBtn.classList.toggle('live', link === 'live');
+    openBtn.classList.toggle('lost', link === 'lost');
+    matchLink = link;
+    render();
+  }
+  let matchLink = '';
 
   function render() {
     const online = friends.filter((f) => isOnline(f.id));
@@ -517,8 +555,11 @@
     count.hidden = !online.length && !requests.length;
     count.textContent = requests.length || online.length;
     count.classList.toggle('new', !!requests.length);
-    const label = requests.length ? 'Friends: new friend request'
-      : online.length ? `Friends: ${online.length} online` : 'Friends';
+    const about = requests.length ? 'new friend request'
+      : matchLink === 'live' ? 'in a match'
+        : matchLink === 'lost' ? 'reconnecting'
+          : online.length ? `${online.length} online` : '';
+    const label = about ? `${title}: ${about}` : title;
     openBtn.title = label;
     openBtn.setAttribute('aria-label', label);
     openBtn.querySelector('.friends-label').textContent = profile?.nick || 'Friends';
@@ -568,7 +609,7 @@
   function open() {
     removing = null;
     notice = outgoing ? notice : '';
-    nickInput.value = profile?.nick || '';
+    if (!dialog.open) nickInput.value = profile?.nick || '';
     render();
     if (!dialog.open) dialog.showModal();
   }
@@ -626,7 +667,9 @@
   });
 
   window.Friends = {
-    setGame, timing, canAdd, pair, offered,
+    setGame, timing, canAdd, pair, offered, mount, arrange, open,
+    close: () => dialog.close(),
+    get isOpen() { return dialog.open; },
     get nick() { return profile?.nick || ''; },
     get id() { return profile?.id || ''; },
     wasAskedBy: (id) => requests.some((r) => r.id === id),

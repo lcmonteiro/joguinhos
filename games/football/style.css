@@ -156,88 +156,35 @@
   100% { transform: scale(1); }
 }
 
-/* Online play: the button in the top bar, the status line and the dialog */
-.online-open {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-left: auto;
-  margin-right: 0.5rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--panel);
-  color: var(--text);
-  font: 700 0.85rem/1 system-ui, sans-serif;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
-  cursor: pointer;
-}
-.online-open svg { width: 1.3rem; height: 1.3rem; }
-.online-open.live::after {
-  content: "";
-  position: absolute;
-  top: 0.15rem;
-  right: 0.15rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
-}
-.online-open.lost { color: #d97706; }
-.online-open:focus-visible, .online-dialog button:focus-visible { outline: 3px solid var(--select-line); outline-offset: 2px; }
-/* The button and the scoreboard already say who is waiting; keep the sentence for screen readers. */
+/* Online play: the status line, and the "Play by code" panel in the online menu (shared/friends.js). */
+/* The scoreboard already says who is waiting; keep the sentence for screen readers. */
 .net-status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.online-dialog {
-  width: min(24rem, calc(100vw - 1.5rem));
-  padding: 1.25rem;
-  border: 0;
-  border-radius: 1.25rem;
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-  font-family: system-ui, sans-serif;
-}
-.online-dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px); }
-.online-dialog header { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; }
-.online-dialog .globe { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--go-bg); color: var(--go-text); }
-.online-dialog h2 { margin: 0; font-size: 1.25rem; }
-.online-dialog .close { position: absolute; top: 0.7rem; right: 0.7rem; width: 2.5rem; min-height: 2.5rem; padding: 0; border: 0; background: none; font-size: 1.1rem; }
-.online-dialog .status { margin: 0 0 0.75rem; padding: 0.6rem 0.8rem; border-radius: 0.75rem; background: rgba(34, 197, 94, 0.15); font-size: 0.9rem; font-weight: 600; }
-.online-dialog .status.error { background: rgba(220, 38, 38, 0.15); }
-.online-dialog [hidden] { display: none !important; }
-.online-dialog .view { display: flex; flex-direction: column; gap: 0.75rem; }
-.online-dialog .card { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem; border-radius: 1rem; background: color-mix(in srgb, var(--text) 6%, transparent); }
-.online-dialog h3 { margin: 0; font-size: 1rem; }
-.online-dialog .sub, .online-dialog .hint { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
-.online-dialog .hint { text-align: center; }
-.online-dialog b.blue, .online-dialog .chip.blue b { color: var(--home-line); }
-.online-dialog b.red, .online-dialog .chip.red b { color: var(--away-line); }
-.online-dialog button { min-height: 2.9rem; padding: 0 1rem; border: 0; border-radius: 0.8rem; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font: 700 1rem/1 system-ui, sans-serif; cursor: pointer; }
-.online-dialog button.primary { background: var(--go-bg); color: var(--go-text); }
-.online-dialog .join-form, .online-dialog .row { display: flex; gap: 0.5rem; }
-.online-dialog .row button { flex: 1; }
-.online-dialog .code-input { flex: 1; min-width: 0; min-height: 2.9rem; padding: 0 0.5rem; border: 2px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 0.8rem; background: var(--panel); color: var(--text); font: 800 1.3rem/1 ui-monospace, monospace; letter-spacing: 0.2em; text-align: center; text-transform: uppercase; }
-.online-dialog .code-input:focus { outline: none; border-color: var(--go-bg); }
-.online-dialog .code { min-height: 4.5rem; padding: 0 0 0 0.3em; border: 2px dashed color-mix(in srgb, var(--text) 25%, transparent); background: transparent; font: 800 2.6rem/1 ui-monospace, monospace; letter-spacing: 0.3em; }
-.online-dialog .waiting { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9rem; }
-.online-dialog .dots { display: inline-flex; gap: 0.25rem; }
-.online-dialog .dots i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; opacity: 0.4; }
-.online-dialog .teams { display: flex; justify-content: center; gap: 0.5rem; }
-.online-dialog .chip { padding: 0.5rem 0.9rem; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 600; }
-.online-dialog .leave { margin-top: 0.75rem; width: 100%; background: rgba(220, 38, 38, 0.14); color: #dc2626; }
+.friends-dialog { --accent: var(--go-bg); --bg: var(--go-text); }
+.online-panel { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
+.friends-dialog .game-panel:has(+ .nick-form) .online-panel { margin: 0 0 1rem; padding: 0 0 1rem; border-top: 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
+.online-panel .status { margin: 0; padding: 0.6rem 0.8rem; border-radius: 0.75rem; background: rgba(34, 197, 94, 0.15); font-size: 0.9rem; font-weight: 600; }
+.online-panel .status.error { background: rgba(220, 38, 38, 0.15); }
+.online-panel .view { display: flex; flex-direction: column; gap: 0.75rem; }
+.online-panel h3 { margin: 0; font-size: 1rem; }
+.online-panel .sub, .online-panel .hint { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+.online-panel .hint { text-align: center; }
+.online-panel b.blue, .online-panel .chip.blue b { color: var(--home-line); }
+.online-panel b.red, .online-panel .chip.red b { color: var(--away-line); }
+.online-panel .join-form, .online-panel .row { display: flex; gap: 0.5rem; }
+.online-panel .row button { flex: 1; }
+.online-panel .code-input { flex: 1; min-width: 0; font: 800 1.3rem/1 ui-monospace, monospace; letter-spacing: 0.2em; text-align: center; text-transform: uppercase; }
+.online-panel .code { min-height: 4.5rem; padding: 0 0 0 0.3em; border: 2px dashed color-mix(in srgb, var(--text) 25%, transparent); background: transparent; font: 800 2.6rem/1 ui-monospace, monospace; letter-spacing: 0.3em; }
+.online-panel .waiting { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.online-panel .dots { display: inline-flex; gap: 0.25rem; }
+.online-panel .dots i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; opacity: 0.4; }
+.online-panel .teams { display: flex; justify-content: center; gap: 0.5rem; }
+.online-panel .chip { padding: 0.5rem 0.9rem; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 600; }
+.online-panel .leave { width: 100%; background: rgba(220, 38, 38, 0.14); color: #dc2626; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .online-open.live::after { animation: live-pulse 2s ease-out infinite; }
-  .online-dialog .dots i { animation: dot-wave 1.2s ease-in-out infinite; }
-  .online-dialog .dots i:nth-child(2) { animation-delay: 0.15s; }
-  .online-dialog .dots i:nth-child(3) { animation-delay: 0.3s; }
-  .online-dialog[open] { animation: dialog-in 0.18s ease-out; }
+  .online-panel .dots i { animation: dot-wave 1.2s ease-in-out infinite; }
+  .online-panel .dots i:nth-child(2) { animation-delay: 0.15s; }
+  .online-panel .dots i:nth-child(3) { animation-delay: 0.3s; }
 }
-@keyframes live-pulse { 70%, 100% { box-shadow: 0 0 0 0.5rem rgba(34, 197, 94, 0); } }
 @keyframes dot-wave { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
-@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
