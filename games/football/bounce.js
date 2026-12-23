@@ -8,7 +8,7 @@
   const { dist, clamp, nearest } = window.Physics;
   const { WIDTH, HEIGHT, scene } = S;
   const { players, ball } = scene;
-  const { CONTACT, MAX_KICK } = F.constants;
+  const { CONTACT } = F.constants;
 
   const REACH_Z = 14;            // a player can play a ball no higher than this
   const HARD_BALL = 260;         // closing speed (per second) of ball and player that pops it up
@@ -34,11 +34,11 @@
   /**
    * Sends the ball up towards (dx, dy) with the given strength. The distance along
    * the parabola, added to what it has already travelled this turn, is never more
-   * than the furthest a ball can go (MAX_KICK).
+   * than the furthest a ball can go (run.reach).
    */
   function launch(run, dx, dy, strength, touch) {
     const len = Math.hypot(dx, dy);
-    const left = MAX_KICK - run.travelled;
+    const left = run.reach - run.travelled;
     let across = clamp(strength * CARRY, 50, 180);
     let height = across * RISE;
     if (len < 1e-6 || left < 40) return false;

@@ -36,6 +36,8 @@
       clock: 0,
       end: TURN_SECONDS,       // when the turn is over (later if the ball is still in the air)
       travelled: 0,            // how far the ball has gone this turn
+      // The furthest it can go: longer for a kick forwards than for one backwards.
+      reach: ballPlan ? F.kickReach(ballPlan.x, ballPlan.y) : MAX_KICK,
       hop: null,               // the ball's flight through the air (bounce.js)
       dribble: null,
       off: new Map(),          // how far each player has been moved off his planned line (jostle.js)
@@ -85,7 +87,7 @@
       // A shot is hit as hard as the longest kick, however near the goal is, so it
       // gets there before the turn is over.
       let k = kicked(Math.min(1, run.t / TURN_SECONDS));
-      if (b.shot) k = Math.min(1, (k * MAX_KICK) / Math.max(1, Math.hypot(b.tx - b.sx, b.ty - b.sy)));
+      if (b.shot) k = Math.min(1, (k * run.reach) / Math.max(1, Math.hypot(b.tx - b.sx, b.ty - b.sy)));
       const x = lerp(b.sx, b.tx, k);
       const y = lerp(b.sy, b.ty, k);
       // The ball stops when it meets a player, other than the one who played it,

@@ -64,7 +64,9 @@
       // Anyone the ball runs into takes it; an opponent also when it is loose and within his reach.
       const loose = Math.hypot(x - p.x, y - p.y) > POSSESS;
       const rivals = players.filter((q) => q !== p
-        && Math.hypot(x - q.x, y - q.y) < (loose && q.team !== p.team ? STEAL_REACH : CONTACT));
+        && Math.hypot(x - q.x, y - q.y) < (loose && q.team !== p.team
+          // He takes it from further away when it is in front of him (his oval).
+          ? Math.max(CONTACT, STEAL_REACH * F.stretch(q, x, y)) : CONTACT));
       const taker = nearest(rivals, x, y);
       if (taker) {
         // It goes to his feet, on the side it came from.

@@ -5,8 +5,8 @@
   const { dist, clamp, lerp } = window.Physics;
   const { FIELD, scene } = window.FootballScene;
   const { players, ball } = scene;
-  const { MAX_MOVE, MAX_KICK, CONTACT } = F.constants;
-  const { limitPlayer, setPlayerPlan, setBallPlan, holder } = F;
+  const { MAX_MOVE, MAX_KICK, FRONT, CONTACT } = F.constants;
+  const { kickReach, limitPlayer, setPlayerPlan, setBallPlan, holder } = F;
   const { room, open, assign, inside } = F.botTools;
 
   /** "Big house": the places of the team with the ball, far apart. */
@@ -33,7 +33,7 @@
    */
   function intoSpace(p, place, taken) {
     const spots = [p, limitPlayer(p, place.x, place.y)];
-    for (const radius of [50, 100, MAX_MOVE]) {
+    for (const radius of [50, 100, MAX_MOVE, MAX_MOVE * FRONT]) {
       for (let i = 0; i < 12; i++) {
         const a = (i * Math.PI) / 6;
         spots.push(limitPlayer(p, p.x + Math.cos(a) * radius, p.y + Math.sin(a) * radius));
@@ -44,7 +44,7 @@
       if (!spot) continue;
       const mates = Math.min(...taken.map((t) => dist(t, spot)));
       const value = Math.min(room(spot), 100) + Math.min(mates, 130) * 0.6
-        + (dist(spot, ball) <= MAX_KICK && open(spot, holder(), p) ? 40 : 0) - dist(spot, place) * 0.9;
+        + (dist(spot, ball) <= kickReach(spot.x, spot.y) && open(spot, holder(), p) ? 40 : 0) - dist(spot, place) * 0.9;
       if (!best || value > best.value) best = { spot, value };
     }
     return best.spot;
@@ -94,6 +94,8 @@
     if (owner.x - FIELD.left >= settings.shootFrom) return false;
     const x = FIELD.left - 12;
     const y = FIELD.cy + (Math.random() - 0.5) * 90;
+    // Not when he faces away and would not get the ball near the goal.
+    if (kickReach(x, y) < 0.85 * dist(ball, { x, y })) return false;
     const stop = F.firstStop(x, y);
     return Boolean(stop && dist(ball, stop) > 80 && setBallPlan(x, y));
   }
@@ -106,7 +108,7 @@
 
   /** The keeper kicks it up the pitch. */
   function clear({ keeper }) {
-    setBallPlan(keeper.x - MAX_KICK, clamp(ball.y + (Math.random() - 0.5) * 200, FIELD.top + 60, FIELD.bottom - 60));
+    setBallPlan(keeper.x - MAX_KICK * FRONT, clamp(ball.y + (Math.random() - 0.5) * 200, FIELD.top + 60, FIELD.bottom - 60));
     return true;
   }
 
