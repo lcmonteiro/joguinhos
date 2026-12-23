@@ -5,31 +5,36 @@
    visible on a phone (100vh also counts what the address bar covers, which leaves the page
    scrollable), and overscroll stops pull-to-refresh. */
 :root:has(.game-page) { overscroll-behavior: none; }
-/* The page is exactly the visible screen and never scrolls: the board takes whatever
-   height the top bar leaves, measured by the #game container. */
-.game-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; padding: 0.5rem; gap: 0.5rem; }
+.game-page { padding: 0.5rem; gap: 0.5rem; min-height: 100dvh; }
 .game-page, .game-page #game { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .game-page dialog { touch-action: pan-y; user-select: text; -webkit-user-select: text; overscroll-behavior: contain; }
-.game-page nav { flex: none; }
 .game-page #game {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  container-type: size;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  --board-w: min(100vw - 1rem, (100dvh - 8.5rem) * 0.65);
+  width: var(--board-w);
 }
 .game-page #game canvas {
-  /* 520 x 800, leaving 3.75rem for the score and Go under it. */
-  width: min(100cqw, (100cqh - 3.75rem) * 0.65) !important;
-  flex: none;
+  width: 100% !important;
   border-radius: 0;
   background: var(--board-bg);
 }
-.game-page .board-controls {
-  /* As wide as the board, but never too narrow for the score and Go. */
-  width: min(100cqw, max(24rem, (100cqh - 3.75rem) * 0.65));
+
+/* On a phone the page is exactly the visible screen and never scrolls: the board takes
+   whatever height the top bar leaves, measured by the #game container. */
+@media (pointer: coarse), (max-width: 600px) {
+  .game-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  .game-page nav { flex: none; }
+  .game-page #game {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  /* 520 x 800, leaving 3.75rem for the score and Go under it. */
+  .game-page #game canvas { width: min(100cqw, (100cqh - 3.75rem) * 0.65) !important; flex: none; }
+  .game-page .board-controls { width: min(100cqw, max(24rem, (100cqh - 3.75rem) * 0.65)); }
 }
 
 .board-controls {
