@@ -1,7 +1,12 @@
 /* Page layout for the football board: make the board as large as the screen allows,
    keeping its 520 x 800 shape, with the score and Go button under it.
    Colours live in themes.css. */
-.game-page { padding: 0.5rem; gap: 0.5rem; }
+/* Dragging on the board must never move the page. 100dvh is the height that is really
+   visible on a phone (100vh also counts what the address bar covers, which leaves the page
+   scrollable), and overscroll stops pull-to-refresh. */
+:root:has(.game-page) { overscroll-behavior: none; }
+.game-page { padding: 0.5rem; gap: 0.5rem; min-height: 100dvh; }
+.game-page #game { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .game-page #game {
   --board-w: min(100vw - 1rem, (100dvh - 8.5rem) * 0.65);
   width: var(--board-w);

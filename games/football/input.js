@@ -69,6 +69,9 @@
 
   let drag = null;
 
+  // Some phone browsers still scroll the page under a finger despite touch-action.
+  S.canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
   S.canvas.addEventListener('pointerdown', (e) => {
     if (drag || F.match.phase !== 'plan' || F.match.locked) return;
     const pt = S.toPitch(e.clientX, e.clientY);
