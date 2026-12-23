@@ -1,0 +1,43 @@
+// The computer opponent: how the red team positions itself.
+const test = require('node:test');
+const assert = require('node:assert');
+const site = require('./helpers');
+
+let server;
+test.before(async () => { server = await site.start(); });
+test.after(() => server.stop());
+test.afterEach(async () => assert.deepStrictEqual(await server.reset(), []));
+
+/** Puts the ball at the feet of `owner` and returns where red's outfield players mean to go. */
+const redPlans = (page, owner, userPlan) => page.evaluate(([owner, userPlan]) => {
+  const { players, ball } = window.FootballScene.scene;
+  const F = window.Football;
+  F.match.kicker = null;
+  const p = players.find((q) => q.team === owner.team && q.number === owner.number);
+  Object.assign(p, { x: owner.x, y: owner.y });
+  Object.assign(ball, { x: owner.x + (owner.team === 'home' ? 20 : -20), y: owner.y });
+  F.clearPlans();
+  if (userPlan) window.FootballPlay.setPlayerPlan(players[1], 250, 100);
+  window.FootballPlay.planCpu();
+  return players.filter((q) => q.team === 'away' && !q.keeper)
+    .map((q) => F.match.plans.get(q) || { x: q.x, y: q.y });
+}, [owner, userPlan]);
+
+const span = (spots, axis) => Math.max(...spots.map((s) => s[axis])) - Math.min(...spots.map((s) => s[axis]));
+
+test('red spreads out with the ball and closes up without it', async () => {
+  const page = await server.phone(server.GAME);
+  const attack = await redPlans(page, { team: 'away', number: 4, x: 480, y: 260 });
+  await page.reload();
+  const defence = await redPlans(page, { team: 'home', number: 4, x: 420, y: 260 });
+  assert.ok(span(attack, 'y') > 260, `attacking width ${span(attack, 'y')}`);
+  assert.ok(span(defence, 'y') < 200, `defending width ${span(defence, 'y')}`);
+});
+
+test('red does not look at the blue plans', async () => {
+  const page = await server.phone(server.GAME);
+  const without = await redPlans(page, { team: 'home', number: 4, x: 420, y: 260 });
+  await page.reload();
+  const withPlan = await redPlans(page, { team: 'home', number: 4, x: 420, y: 260 }, true);
+  assert.deepStrictEqual(withPlan, without);
+});

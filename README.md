@@ -80,6 +80,15 @@ You are blue (top) and attack the bottom goal. Each turn has two parts:
 
 A keeper without the ball always faces it, so he steps sideways or back without looking away. A player can run any path. Whoever is in the way is pressed aside, shoulder to shoulder, and pushes back, which bends and slows the run; players never overlap. The ball also pulls nearby players: it bends a run towards itself without making it longer. A pass or shot leaves the foot at full speed and slows down (a shot, aimed into the goal, is always hit as hard as the longest kick), while a player's run eases in and out. It can be drawn anywhere, but the ball stops at a player it meets on the way. Hit hard from opposite sides (a fast ball into a player coming the other way, or two opponents meeting head-on over it), the ball pops up in a parabola, over everybody; the distance along that curve counts towards the furthest a ball can go. It can also go out: then the other team restarts near the spot (its keeper takes a goal kick when the ball crosses that team's own end line). For the turn of that restart the other team cannot come within 60 of the spot (the dashed circle). Over a side line it is a throw-in: the thrower stands at the line, facing straight in, with the ball on his head; he cannot move before throwing, and with no target the ball goes straight in. At a kick-off (at the start and after a goal) the taker stands just over the halfway line, facing his own half with the ball in front of him; he cannot dribble, so the ball has to be passed towards his own half (Go waits until that pass is planned), and he can be given a run of his own at the same time. A pass to a team-mate ends at him; a shot can be saved by a player or the keeper. The ball is loose when no player is close to it, and the nearest player has it. The movement and collision maths is in `shared/physics/`.
 
+### How the computer plays
+
+The red team follows the basic ideas of football, so that children can learn positioning by watching it:
+
+- **With the ball, "casa grande" (a big house):** it spreads out, with a player on each wing and one ahead or behind, and the others move into empty space where a pass can reach them. It passes to a free team-mate further forward, passes back or sideways when pressed, and otherwise runs into the space ahead. Close to goal it shoots.
+- **Without the ball, "casa pequena" (a small house):** the nearest player presses, and the others close up between the ball and their goal, one covering behind the presser.
+
+It only looks at where everybody is, never at your plans.
+
 ## Football board themes
 
 All colours and line sizes of the football board live in `games/football/themes.css` as CSS variables. To add a theme, add a block there named with `#game[data-board-theme="<name>"]` and change the values. Open the page with `?theme=<name>` to see it, or set `data-board-theme="<name>"` on `#game`. From code, `FootballScene.setTheme('<name>')` switches and redraws.
