@@ -4,14 +4,14 @@
   const { dist, clamp, lerp } = window.Physics;
   const { FIELD, scene } = window.FootballScene;
   const { players, ball } = scene;
-  const { MAX_MOVE, FRONT, CONTACT } = F.constants;
+  const { MAX_MOVE, CONTACT } = F.constants;
   const { limitPlayer, limitBall } = F;
 
   const CPU = 'away';
   const GOAL = { x: FIELD.right, y: FIELD.cy }; // the goal red defends
   // Only the presser comes nearer the ball than this: any closer and the ball
   // draws a player to it (magnet.js).
-  const CLEAR = F.constants.PULL_FRONT + 8;
+  const CLEAR = F.constants.PULL_RANGE + 8;
 
   const foes = () => players.filter((p) => p.team !== CPU);
   /** How far the nearest opponent is from a spot. */
@@ -72,7 +72,7 @@
       const a = (i * Math.PI) / 12;
       const [x, y] = [Math.cos(a), Math.sin(a)];
       spots.push(limitPlayer(p, ball.x + x * (CLEAR + 5), ball.y + y * (CLEAR + 5)));
-      spots.push(limitPlayer(p, p.x + x * MAX_MOVE * FRONT, p.y + y * MAX_MOVE * FRONT));
+      spots.push(limitPlayer(p, p.x + x * MAX_MOVE, p.y + y * MAX_MOVE));
     }
     const near = Math.min(dist(p, ball), CLEAR) - 1; // one already close only has to leave
     const clear = spots.filter((s) => s && dist(s, ball) >= CLEAR && passes(p, s) >= near);

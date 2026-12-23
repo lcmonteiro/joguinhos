@@ -8,7 +8,7 @@
   const F = window.Football;
   const { dist } = window.Physics;
   const { players, ball } = window.FootballScene.scene;
-  const { CONTACT, FRONT } = F.constants;
+  const { CONTACT } = F.constants;
 
   const PULL_RANGE = 70;         // the ball pulls players this close to it
   const PULL_SPEED = 160;        // how fast it pulls a player right next to it (per second)
@@ -53,5 +53,4 @@
 
   F.magnet = { pull };
   F.constants.PULL_RANGE = PULL_RANGE;
-  F.constants.PULL_FRONT = PULL_RANGE * FRONT; // the furthest it ever reaches
 })();

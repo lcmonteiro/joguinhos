@@ -5,7 +5,7 @@
   const { dist } = window.Physics;
   const { FIELD, PLAYER_R: R, BALL_R: B, scene, hooks } = S;
   const { players, ball } = scene;
-  const { MAX_MOVE, MAX_KICK, OVAL, OVAL_SIDE } = F.constants;
+  const { MAX_MOVE, MAX_KICK, OVAL } = F.constants;
   const { setPlayerPlan, setBallPlan } = F;
 
   // While planning, a player's arrow points along his planned path. A keeper without
@@ -136,7 +136,7 @@
 
   /** The oval of how far something at `at` can go, for a player facing `heading`. */
   function reachOval(ctx, at, heading, base) {
-    const long = (base * OVAL_SIDE) / (1 - OVAL * OVAL); // half the long axis
+    const long = base / (1 + OVAL); // half the long axis: base is the reach straight ahead
     const short = long * Math.sqrt(1 - OVAL * OVAL);
     const shift = long * OVAL; // from the player (a focus) to the middle
     ctx.beginPath();

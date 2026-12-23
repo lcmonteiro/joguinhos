@@ -7,13 +7,12 @@
   const { FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R: R, BALL_R: B, scene, ownLine } = S;
   const { players, ball } = scene;
 
-  const MAX_MOVE = 150;          // how far a player goes in one turn (stretched by the oval below)
-  const MAX_KICK = 300;          // how far the ball goes in one turn (the same)
+  const MAX_MOVE = 150;          // the furthest a player goes in one turn: straight ahead
+  const MAX_KICK = 300;          // the furthest the ball goes in one turn: straight ahead
   // A player sees, runs, passes and shoots best forwards. So his reach is not a circle
   // but an oval with him at one of its two focus points, the long side the way he faces.
+  // Distances are given for straight ahead; to the side he reaches 0.65 of them, behind 0.48.
   const OVAL = 0.35;             // how long the oval is: 0 would be a circle
-  const OVAL_SIDE = 0.85;        // reach to his side, as a share of the distances above
-  const FRONT = OVAL_SIDE / (1 - OVAL); // and straight ahead (behind him it is about 0.63)
   const GAP = 1;                 // space kept between two players that meet
   const CONTACT = R + B;         // distance at which the ball touches a player
   const POSSESS = CONTACT + 7;   // a player this close to the ball has it
@@ -68,7 +67,7 @@
 
   /** By how much p's oval stretches a distance in the direction of (x, y), seen from `from`. */
   const stretch = (p, x, y, from = p) =>
-    OVAL_SIDE / (1 - OVAL * Math.cos(Math.atan2(y - from.y, x - from.x) - S.headingOf(p)));
+    (1 - OVAL) / (1 - OVAL * Math.cos(Math.atan2(y - from.y, x - from.x) - S.headingOf(p)));
   /** How far the ball can be sent towards (x, y): the oval of whoever has it, around the ball. */
   function kickReach(x, y) {
     const p = holder();
@@ -288,7 +287,7 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, OVAL, OVAL_SIDE, FRONT, GAP, CONTACT, POSSESS, BACK_OFF },
+    constants: { MAX_MOVE, MAX_KICK, OVAL, GAP, CONTACT, POSSESS, BACK_OFF },
     match, other, holder, stretch, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };

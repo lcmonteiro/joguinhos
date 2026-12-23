@@ -5,7 +5,7 @@
   const { dist, clamp, lerp } = window.Physics;
   const { FIELD, scene } = window.FootballScene;
   const { players, ball } = scene;
-  const { MAX_MOVE, MAX_KICK, FRONT, CONTACT } = F.constants;
+  const { MAX_MOVE, MAX_KICK, CONTACT } = F.constants;
   const { kickReach, limitPlayer, setPlayerPlan, setBallPlan, holder } = F;
   const { room, open, assign, inside } = F.botTools;
 
@@ -33,7 +33,7 @@
    */
   function intoSpace(p, place, taken) {
     const spots = [p, limitPlayer(p, place.x, place.y)];
-    for (const radius of [50, 100, MAX_MOVE, MAX_MOVE * FRONT]) {
+    for (const radius of [50, 100, MAX_MOVE]) {
       for (let i = 0; i < 12; i++) {
         const a = (i * Math.PI) / 6;
         spots.push(limitPlayer(p, p.x + Math.cos(a) * radius, p.y + Math.sin(a) * radius));
@@ -108,7 +108,7 @@
 
   /** The keeper kicks it up the pitch. */
   function clear({ keeper }) {
-    setBallPlan(keeper.x - MAX_KICK * FRONT, clamp(ball.y + (Math.random() - 0.5) * 200, FIELD.top + 60, FIELD.bottom - 60));
+    setBallPlan(keeper.x - MAX_KICK, clamp(ball.y + (Math.random() - 0.5) * 200, FIELD.top + 60, FIELD.bottom - 60));
     return true;
   }
 
