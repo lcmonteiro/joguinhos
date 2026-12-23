@@ -28,6 +28,7 @@
     ballPlan: null,              // { x, y } or null: a pass or shot
     selected: null,              // a player, 'ball' or null
     throwIn: null,               // the player about to take a throw-in, ball on his head
+    kicker: null,                // the player about to kick off: he has to pass, without moving
     zone: null,                  // { x, y, team }: for a restart turn, only `team` may come near
     run: null,                   // the turn being played out (see turn.js)
     // The team you control: blue ('home') alone or as the host of an online match,
@@ -78,7 +79,7 @@
    * Returns { x, y } or null when the player would not move.
    */
   function limitPlayer(p, tx, ty) {
-    if (p === match.throwIn) return null; // he throws before he moves
+    if (p === match.throwIn || p === match.kicker) return null; // he plays the ball before he moves
     const end = sweep(p, tx, ty, {
       maxDistance: MAX_MOVE,
       inside: (x, y) => playerOk(p, x, y),
@@ -119,21 +120,37 @@
    * can be planned; one who is in the way when it plays out stops the ball (turn.js).
    * Returns { x, y } or null when the ball would not move.
    */
-  const limitBall = (tx, ty) => sweepBall(tx, intoPitch(ty), []);
+  const limitBall = (tx, ty) => sweepBall(...aim(tx, ty), []);
 
-  /** A throw-in can't be thrown outwards: keeps its target on the pitch side of the thrower. */
-  function intoPitch(ty) {
-    if (!match.throwIn) return ty;
-    return match.throwIn.y < FIELD.cy ? Math.max(ty, ball.y) : Math.min(ty, ball.y);
+  /**
+   * A throw-in can't be thrown outwards, and a kick-off goes to the kicker's own
+   * half, which he is facing: brings a target that breaks this back into line.
+   */
+  function aim(tx, ty) {
+    const { throwIn, kicker } = match;
+    if (throwIn) return [tx, throwIn.y < FIELD.cy ? Math.max(ty, ball.y) : Math.min(ty, ball.y)];
+    if (kicker) return [kicker.team === 'home' ? Math.min(tx, ball.x) : Math.max(tx, ball.x), ty];
+    return [tx, ty];
   }
 
   /** Where the ball goes when a throw-in is played with no target: straight in. */
   const straightThrow = () => limitBall(ball.x, ball.y + (ball.y < FIELD.cy ? THROW_AHEAD : -THROW_AHEAD));
 
+  /** A kick-off with no target goes to the closest team-mate who is not the keeper. */
+  function kickOffPass() {
+    const { kicker } = match;
+    const mates = players.filter((p) => p.team === kicker.team && p !== kicker && !p.keeper);
+    const mate = nearest(mates, ball.x, ball.y);
+    return limitBall(mate.x, mate.y);
+  }
+
+  /** The pass that happens even when none was planned: a throw-in or a kick-off. null otherwise. */
+  const forcedPass = () => (match.throwIn ? straightThrow() : match.kicker ? kickOffPass() : null);
+
   /** Where the ball would be stopped on its way to (tx, ty), with everybody standing still. */
   function firstStop(tx, ty) {
     const passer = holder();
-    return sweepBall(tx, intoPitch(ty), players.filter((p) => p !== passer));
+    return sweepBall(...aim(tx, ty), players.filter((p) => p !== passer));
   }
 
   function setPlayerPlan(p, x, y) {
@@ -162,10 +179,13 @@
     ball.z = 0;
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
-    // The team kicking off starts with a forward next to the ball.
+    // The team kicking off has a forward just over the half-way line, turned towards
+    // his own half with the ball in front of him.
     const forward = players.filter((p) => p.team === team && !p.keeper)[3];
-    forward.x = FIELD.cx + (team === 'home' ? -1 : 1) * (CONTACT + 1);
+    forward.x = FIELD.cx + (team === 'home' ? 1 : -1) * (CONTACT + 1);
     forward.y = FIELD.cy;
+    forward.heading = team === 'home' ? Math.PI : 0;
+    match.kicker = forward;
   }
 
   // --- Restart after the ball goes out --------------------------------------
@@ -179,6 +199,7 @@
   function restart(team) {
     ball.z = 0;
     match.throwIn = null;
+    match.kicker = null;
     match.zone = null;           // everybody has to be able to step away first
     const sideLine = (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B)
       && ball.x >= FIELD.left - B && ball.x <= FIELD.right + B;
@@ -232,6 +253,6 @@
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, BACK_OFF },
     match, other, holder, spotOf, onPitch, clampToPitch,
-    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, straightThrow, clearPlans, kickoff, ballIsOut, restart,
+    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedPass, clearPlans, kickoff, ballIsOut, restart,
   };
 })();
