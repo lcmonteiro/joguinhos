@@ -14,6 +14,7 @@
   const TOUCH_REACH = 24;        // how far a touch pushes the ball ahead of the player's feet
   const STEAL_REACH = CONTACT + 14; // an opponent this close to a loose ball can take it
   const STEAL_WAIT = 0.15;       // seconds after the ball changes feet before it can again
+  const CLOSE = 0.25;            // in the last moments of a turn he gathers the ball to his foot
 
   /** The dribble of player p for the rest of his move, or null when he is not going anywhere. */
   function start(run, p, after = 0) {
@@ -37,10 +38,13 @@
     const p = d.p;
     const done = Math.min(1, dist(p, d) / d.total);
     const phaseOfTouch = done >= 0.999 ? 0 : (done * d.touches) % 1;
+    // Goes from 1 to 0 as the turn ends. Pushed or pulled off his line, he may not
+    // cover the distance his touches were counted on, so the last one is cut short.
+    const open = Math.max(0, Math.min(1, (run.end - run.t) / CLOSE));
     // A quick push away, then he closes in on it again.
-    const push = phaseOfTouch < 0.35 ? Math.sin((phaseOfTouch / 0.35) * (Math.PI / 2)) : (1 - phaseOfTouch) / 0.65;
+    const push = open * (phaseOfTouch < 0.35 ? Math.sin((phaseOfTouch / 0.35) * (Math.PI / 2)) : (1 - phaseOfTouch) / 0.65);
     // The first touch also brings the ball round in front of him.
-    const turned = Math.min(1, done * d.touches * 3);
+    const turned = Math.max(1 - open, Math.min(1, done * d.touches * 3));
     // In front of him: the way he is facing right now.
     const to = p.heading ?? d.to;
     const angle = d.from + angleDiff(d.from, to) * turned;
