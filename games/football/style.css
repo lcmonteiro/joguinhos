@@ -158,23 +158,29 @@
 
 /* Online play: the button in the top bar, the status line and the dialog */
 .online-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
   margin-left: auto;
   margin-right: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0 0.9rem 0 0.75rem;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   background: var(--panel);
   color: var(--text);
   font: 700 0.85rem/1 system-ui, sans-serif;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
   cursor: pointer;
 }
+.online-open svg { width: 1.3rem; height: 1.3rem; }
 .online-open.live::after {
   content: "";
+  position: absolute;
+  top: 0.15rem;
+  right: 0.15rem;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;

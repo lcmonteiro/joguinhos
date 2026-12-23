@@ -40,7 +40,9 @@
   const openBtn = document.createElement('button');
   openBtn.type = 'button';
   openBtn.className = 'online-open';
-  openBtn.innerHTML = `${GLOBE}<span>Play online</span>`;
+  openBtn.innerHTML = GLOBE; // the symbol only; the name is for screen readers and tooltips
+  const label = (text) => { openBtn.title = text; openBtn.setAttribute('aria-label', text); };
+  label('Play online');
   nav.insertBefore(openBtn, nav.querySelector('[data-theme-toggle]'));
 
   const dialog = document.createElement('dialog');
@@ -101,8 +103,7 @@
     statusEl.hidden = !text;
     openBtn.classList.toggle('live', state === 'connected');
     openBtn.classList.toggle('lost', state === 'reconnecting');
-    openBtn.querySelector('span').textContent = state === 'connected' ? 'Online'
-      : state === 'reconnecting' ? 'Reconnecting…' : 'Play online';
+    label(state === 'connected' ? 'Online' : state === 'reconnecting' ? 'Reconnecting…' : 'Play online');
   }
 
   openBtn.addEventListener('click', () => dialog.showModal());
