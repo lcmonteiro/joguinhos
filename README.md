@@ -1,6 +1,6 @@
 # joguinhos
 
-Small games made with plain JavaScript and HTML. No build step, no dependencies.
+Small games made with plain JavaScript and HTML. No build step, and the site needs no packages (only the tests do).
 
 ## Play
 
@@ -12,11 +12,22 @@ One-time setup: in the repository's **Settings → Pages**, set **Source** to **
 
 You can also open `index.html` straight from disk: the games use plain `<script>` tags, so no server is needed.
 
+## Tests
+
+```
+npm ci
+npx playwright install chromium   # once
+npm test
+```
+
+The tests in `tests/` cover friends and online play: several headless browsers connect to each other over real WebRTC, through a PeerJS broker started by the tests. GitHub runs them on every pull request (`.github/workflows/test.yml`). They do not use PeerJS's public broker or two real phones.
+
 ## Structure
 
 ```
 .github/workflows/
   pages.yml           Deploys the site to GitHub Pages
+  test.yml            Runs the tests on every pull request
 .nojekyll             Tells GitHub Pages to serve files as they are
 index.html            Launcher page that lists every game
 shared/
@@ -25,6 +36,7 @@ shared/
   friends.js          Nickname, friends and requests to play (friends.css styles it)
   physics/            Simple physics for round things: paths that stop at obstacles, pushing apart
   style.css           Shared styles for the launcher and game pages
+tests/                Tests of friends and online play
 games/
   games.js            Registry of games shown on the launcher
   _template/          Copy this to start a new game
