@@ -1,12 +1,13 @@
 (function () {
-  // Online play between two phones, over WebRTC with PeerJS.
+  // Matches between two friends' phones, over WebRTC with PeerJS.
   //
-  // The host makes a match and shares a link or a short code. The guest opens the
-  // link (or types the code), connects straight to the host and plays the red team.
-  // PeerJS's free broker is only used so the two phones can find each other; after
-  // that the moves go directly between them. sync.js holds the match messages
-  // (used here as FootballPlay.startOnline / receive / stopOnline); this file is the connection
-  // and the "Play by code" panel of the online menu (shared/friends.js).
+  // A match starts from a request to play (shared/friends.js): the one asking
+  // hosts it under a throwaway code and plays blue, and the one accepting connects
+  // to that code and plays red. Nobody sees or types the code. PeerJS's free broker
+  // is only used so the two phones can find each other; after that the moves go
+  // directly between them. sync.js holds the match messages (used here as
+  // FootballPlay.startOnline / receive / stopOnline); this file is the connection
+  // and the match section of the online menu.
   //
   // A dropped link does not end the match. Both phones keep it and try for a
   // minute to connect again: the guest calls the host's code back, the host waits
@@ -15,7 +16,7 @@
   const PREFIX = 'joguinhos-football-';
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alike characters
   const CODE_LENGTH = 5;
-  const NO_MATCH = 'No match found with that code.';
+  const NO_MATCH = 'Could not connect to your friend.';
   const NO_SERVICE = 'Could not reach the matchmaking service. Check your connection and try again.';
   const P = window.FootballPlay;
 
@@ -30,83 +31,52 @@
   let attemptAt = 0;  // when the guest last tried to call back
 
   // How often to check the link, and how long to wait for things (ms).
-  const timing = { beat: 2000, silent: 8000, retry: 8000, giveUp: 60000 };
+  const timing = { beat: 2000, silent: 8000, retry: 8000, giveUp: 60000, unanswered: 90000 };
   let beatTimer = null;
-  let other = null;   // {id, nick} of the player at the other end, for adding as a friend
-  let listing = null; // {resolve, reject} of the host() waiting for its code
+  let listing = null;
+  let listed = false;  // host: the broker knows the code
+  let unanswered;      // host: gives up when the friend never connects
+ // {resolve, reject} of the host() waiting for its code
 
-  // --- Panel ----------------------------------------------------------------
-  // Playing by code, shown in the same menu as the friends (shared/friends.js).
+  // --- Match section ---------------------------------------------------------
+  // The match, shown in the same menu as the friends (shared/friends.js).
 
   const friends = window.Friends;
   const panel = document.createElement('section');
   panel.className = 'online-panel';
   panel.innerHTML = `
-    <h3 class="heading">Play by code</h3>
+    <h3>Match</h3>
     <p class="status" role="status" aria-live="polite" hidden></p>
-    <div class="view idle">
-      <p class="sub">With anyone, no nickname needed. Host and you play <b class="blue">blue</b>, join and you play <b class="red">red</b>.</p>
-      <button type="button" class="primary host">Host a match</button>
-      <form class="join-form">
-        <input class="code-input" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false"
-               maxlength="${CODE_LENGTH}" placeholder="• • • • •" aria-label="Match code">
-        <button type="submit" class="primary">Join</button>
-      </form>
-    </div>
-    <div class="view share" hidden>
-      <button type="button" class="code" aria-label="Match code, tap to copy"></button>
-      <p class="hint">Tap the code to copy it</p>
-      <div class="row">
-        <button type="button" class="primary share-link">Share link</button>
-        <button type="button" class="copy-link">Copy link</button>
-      </div>
-      <p class="waiting"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Waiting for your friend</p>
-    </div>
     <div class="view connected" hidden>
       <div class="teams">
         <span class="chip blue">You: <b class="me-team"></b></span>
         <span class="chip red">Friend: <b class="them-team"></b></span>
       </div>
       <p class="hint">Each of you plans your moves and presses Go. The turn plays when both have.</p>
-      <button type="button" class="primary befriend" hidden></button>
-      <p class="hint befriended" hidden></p>
     </div>
     <button type="button" class="leave" hidden>Leave match</button>`;
   friends.mount(panel, { within: document.getElementById('game'), heading: 'Play online' });
 
   const $ = (sel) => panel.querySelector(sel);
-  const views = { idle: $('.idle'), share: $('.share'), connected: $('.connected') };
+  const connected = $('.connected');
   const statusEl = $('.status');
   const leaveBtn = $('.leave');
-  const input = $('.code-input');
-  let forFriend = false; // hosting for a friend's request: there is no code to show
 
-  function show(view, text, isError = false) {
-    for (const [name, el] of Object.entries(views)) el.hidden = name !== view;
-    leaveBtn.hidden = view === 'idle';
+  /** Shows where the match stands. Hidden while there is nothing to say. */
+  function show(text, isError = false) {
+    const inMatch = !!P.online;
+    connected.hidden = !inMatch;
+    leaveBtn.hidden = !inMatch && state !== 'joining';
     statusEl.textContent = text || '';
     statusEl.classList.toggle('error', isError);
     statusEl.hidden = !text;
     friends.arrange({
-      active: state !== 'idle',
-      hidden: forFriend && state === 'hosting',
+      active: inMatch || state === 'joining',
+      hidden: !inMatch && !text,
       link: state === 'connected' ? 'live' : state === 'reconnecting' ? 'lost' : '',
     });
   }
-
-  /** The button that adds the other player as a friend, when that is possible. */
-  function offerFriend() {
-    const button = $('.befriend');
-    button.hidden = !(other && friends.canAdd(other.id));
-    if (!button.hidden) {
-      const name = other.nick || 'your opponent';
-      button.textContent = friends.wasAskedBy(other.id) ? `Accept ${name} as a friend` : `Add ${name} as a friend`;
-    }
-    if (!other) $('.befriended').hidden = true;
-  }
-  window.addEventListener('friends:change', offerFriend);
-
-  const link = () => `${location.origin}${location.pathname}?join=${code}`;
+  show();
 
   // --- Connection -----------------------------------------------------------
 
@@ -133,12 +103,10 @@
     const wasOnline = !!P.online;
     const [c, p] = [conn, peer];
     conn = peer = null;
-    forFriend = false;
+    clearTimeout(unanswered);
     listing?.reject(new Error(message || 'The match was cancelled.'));
     listing = null;
     delete window.Football.match.friendName;
-    other = null;
-    offerFriend();
     state = 'idle';
     role = null;
     clearInterval(beatTimer);
@@ -149,7 +117,7 @@
     // Tell the other phone this is goodbye, not a drop, and let that get there.
     if (c?.open) { c.send({ t: 'bye' }); setTimeout(close, 300); } else close();
     if (wasOnline) P.stopOnline();
-    show('idle', message || '', !!message && !/^You left/.test(message));
+    show(message || '', !!message && !/^You left/.test(message));
     // Say why the match ended, even when the dialog was closed.
     if (message) friends.open();
   }
@@ -165,19 +133,19 @@
       const send = (msg) => { if (c.open) c.send(msg); };
       const again = !!P.online;
       state = 'connected';
-      forFriend = false;
+      clearTimeout(unanswered);
       if (again) P.resumeOnline(send);
       else {
         P.startOnline(role, send);
         clearInterval(beatTimer);
         beatTimer = setInterval(beat, timing.beat);
       }
-      send({ t: 'nick', nick: friends.nick, id: friends.id });
+      send({ t: 'nick', nick: friends.nick });
       $('.me-team').textContent = role === 'host' ? 'blue' : 'red';
       $('.them-team').textContent = role === 'host' ? 'red' : 'blue';
-      show('connected', again ? 'Reconnected!' : role === 'host' ? 'Your friend joined!' : 'Connected!');
-      // Stay open while there is somebody to add.
-      setTimeout(() => $('.befriend').hidden && friends.close(), 1600);
+      show(again ? 'Reconnected!' : role === 'host' ? 'Your friend joined!' : 'Connected!');
+      // Out of the way once read, unless the match has ended or dropped meanwhile.
+      setTimeout(() => { if (conn === c && state === 'connected') friends.close(); }, 1600);
     });
     c.on('data', (msg) => {
       if (conn !== c) return;
@@ -186,16 +154,6 @@
       else if (msg?.t === 'nick') {
         window.Football.match.friendName = String(msg.nick || '').slice(0, 16);
         window.Football.controls.update();
-        const before = other?.id;
-        other = { id: String(msg.id || ''), nick: window.Football.match.friendName };
-        offerFriend();
-        // Somebody new to add: make sure the offer is seen.
-        if (other.id !== before && !$('.befriend').hidden) friends.open();
-      } else if (msg?.t === 'friend') {
-        friends.offered(msg);
-        offerFriend();
-        // They asked: show it, unless that leaves nothing to do.
-        if (!$('.befriend').hidden) friends.open();
       } else if (msg?.t !== 'ping') P.receive(msg);
     });
     c.on('close', () => { if (conn === c) lost(); });
@@ -213,7 +171,7 @@
     lostAt = Date.now();
     attemptAt = 0;
     P.pauseOnline();
-    show('connected', 'Connection lost. Reconnecting…', true);
+    show('Connection lost. Reconnecting…', true);
   }
 
   /** Runs every couple of seconds once a match has started. */
@@ -261,10 +219,9 @@
     const mine = peer;
     mine.on('open', () => {
       if (peer !== mine || state !== 'hosting') return;
-      $('.code').textContent = code;
+      listed = true;
       listing?.resolve(code);
       listing = null;
-      show('share', '');
     });
     mine.on('connection', (c) => {
       if (peer !== mine) return;
@@ -279,11 +236,11 @@
     mine.on('error', (err) => {
       if (peer !== mine) return;
       // Code already taken while still setting up: pick another one.
-      if (err.type === 'unavailable-id' && !$('.code').textContent && attempt < 4) {
+      if (err.type === 'unavailable-id' && !listed && attempt < 4) {
         mine.destroy();
         code = randomCode();
         openHostPeer(attempt + 1);
-      } else if (!$('.code').textContent) teardown(NO_SERVICE);
+      } else if (!listed) teardown(NO_SERVICE);
       // Otherwise we only lost touch with the matchmaking service, which the match
       // does not need; keepListed() gets us back on it.
     });
@@ -293,8 +250,10 @@
     state = 'hosting';
     role = 'host';
     token = '';
-    $('.code').textContent = '';
-    show('idle', 'Setting up…');
+    listed = false;
+    show();
+    // Accepted or not, a friend who has not connected by now is not coming.
+    unanswered = setTimeout(() => { if (state === 'hosting') teardown(NO_MATCH); }, timing.unanswered);
     try { await loadPeer(); } catch (e) { return teardown(e.message); }
     if (state !== 'hosting' || peer) return; // cancelled, or started again, meanwhile
     code = randomCode();
@@ -305,12 +264,12 @@
 
   async function join(raw) {
     const wanted = String(raw).trim().toUpperCase();
-    if (wanted.length !== CODE_LENGTH) { show('idle', `The code has ${CODE_LENGTH} characters.`); return; }
+    if (wanted.length !== CODE_LENGTH) { teardown(NO_MATCH); return; }
     state = 'joining';
     role = 'guest';
     code = wanted;
     token = randomCode() + randomCode();
-    show('idle', 'Connecting…');
+    show('Connecting…');
     try { await loadPeer(); } catch (e) { return teardown(e.message); }
     peer = new window.Peer();
     const mine = peer;
@@ -328,33 +287,7 @@
     });
   }
 
-  $('.befriend').addEventListener('click', () => {
-    const card = friends.pair(other.id, other.nick);
-    if (!card || !conn?.open) return; // no nickname yet: they are asked for one first
-    conn.send({ t: 'friend', ...card });
-    offerFriend();
-    const done = $('.befriended');
-    done.textContent = `${other.nick || 'Your opponent'} is in your friends. They show as online once they add you too.`;
-    done.hidden = false;
-  });
-  $('.host').addEventListener('click', () => host());
-  $('.join-form').addEventListener('submit', (e) => { e.preventDefault(); join(input.value); });
-  input.addEventListener('input', () => { input.value = input.value.toUpperCase(); });
   leaveBtn.addEventListener('click', () => teardown('You left the match.'));
-
-  $('.code').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(code); $('.share .hint').textContent = 'Code copied ✓'; } catch (e) { /* ignore */ }
-  });
-  $('.copy-link').addEventListener('click', async (e) => {
-    try { await navigator.clipboard.writeText(link()); e.target.textContent = 'Copied ✓'; }
-    catch (err) { e.target.textContent = link(); }
-    setTimeout(() => { e.target.textContent = 'Copy link'; }, 2000);
-  });
-  $('.share-link').addEventListener('click', async () => {
-    if (navigator.share) {
-      try { await navigator.share({ title: 'Football · Joguinhos', text: `Play football with me! Code ${code}`, url: link() }); } catch (e) { /* cancelled */ }
-    } else $('.copy-link').click();
-  });
 
   // Closing the page says goodbye; a page only put aside (persisted) keeps the match.
   window.addEventListener('pagehide', (e) => {
@@ -369,28 +302,20 @@
     beat();
   });
 
-  /** Joins the match with this code, showing how it goes. */
+  /** Joins the match a friend is hosting, showing how it goes. */
   function joinShown(wanted) {
-    input.value = String(wanted).toUpperCase().slice(0, CODE_LENGTH);
     friends.open();
     join(wanted);
   }
-
-  // A nickname picked during the match: tell the other player, so both can add each other.
-  window.addEventListener('friends:profile', () => {
-    if (conn?.open) conn.send({ t: 'nick', nick: friends.nick, id: friends.id });
-    offerFriend();
-  });
 
   // Requests to play between friends (shared/friends.js).
   friends.setGame({
     id: 'football',
     title: 'Football',
     busy: () => !!P.online || state === 'joining',
-    /** Hosts a new match and resolves with its code once a friend can join it. */
+    /** Hosts a new match and resolves with its code once the friend can join it. */
     host() {
       teardown();
-      forFriend = true;
       const ready = new Promise((resolve, reject) => { listing = { resolve, reject }; });
       host();
       return ready;
@@ -399,9 +324,13 @@
     cancel() { if (state === 'hosting') teardown(); },
   });
 
-  // Opened from a friend's link: join straight away.
+  // Sent here by a request accepted on another page. The code is used up at once,
+  // so that reloading does not try it again.
   const joinCode = new URLSearchParams(location.search).get('join');
-  if (joinCode) joinShown(joinCode);
+  if (joinCode) {
+    history.replaceState(null, '', location.pathname);
+    joinShown(joinCode);
+  }
 
   // Test hook: the connection's state, and its timings.
   window.FootballOnline = { timing, get state() { return state; } };

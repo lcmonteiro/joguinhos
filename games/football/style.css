@@ -156,7 +156,7 @@
   100% { transform: scale(1); }
 }
 
-/* Online play: the status line, and the "Play by code" panel in the online menu (shared/friends.js). */
+/* Online play: the status line, and the match section of the online menu (shared/friends.js). */
 /* The scoreboard already says who is waiting; keep the sentence for screen readers. */
 .net-status { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -167,24 +167,10 @@
 .online-panel .status.error { background: rgba(220, 38, 38, 0.15); }
 .online-panel .view { display: flex; flex-direction: column; gap: 0.75rem; }
 .online-panel h3 { margin: 0; font-size: 1rem; }
-.online-panel .sub, .online-panel .hint { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+.online-panel .hint { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
 .online-panel .hint { text-align: center; }
-.online-panel b.blue, .online-panel .chip.blue b { color: var(--home-line); }
-.online-panel b.red, .online-panel .chip.red b { color: var(--away-line); }
-.online-panel .join-form, .online-panel .row { display: flex; gap: 0.5rem; }
-.online-panel .row button { flex: 1; }
-.online-panel .code-input { flex: 1; min-width: 0; font: 800 1.3rem/1 ui-monospace, monospace; letter-spacing: 0.2em; text-align: center; text-transform: uppercase; }
-.online-panel .code { min-height: 4.5rem; padding: 0 0 0 0.3em; border: 2px dashed color-mix(in srgb, var(--text) 25%, transparent); background: transparent; font: 800 2.6rem/1 ui-monospace, monospace; letter-spacing: 0.3em; }
-.online-panel .waiting { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0.25rem 0 0; color: var(--muted); font-size: 0.9rem; }
-.online-panel .dots { display: inline-flex; gap: 0.25rem; }
-.online-panel .dots i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; opacity: 0.4; }
+.online-panel .chip.blue b { color: var(--home-line); }
+.online-panel .chip.red b { color: var(--away-line); }
 .online-panel .teams { display: flex; justify-content: center; gap: 0.5rem; }
 .online-panel .chip { padding: 0.5rem 0.9rem; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 600; }
 .online-panel .leave { width: 100%; background: rgba(220, 38, 38, 0.14); color: #dc2626; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .online-panel .dots i { animation: dot-wave 1.2s ease-in-out infinite; }
-  .online-panel .dots i:nth-child(2) { animation-delay: 0.15s; }
-  .online-panel .dots i:nth-child(3) { animation-delay: 0.3s; }
-}
-@keyframes dot-wave { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }

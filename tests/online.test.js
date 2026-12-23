@@ -2,7 +2,7 @@ const { describe, it, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
 
-describe('online match by code', { timeout: 600000 }, () => {
+describe('online match', { timeout: 600000 }, () => {
   let site;
   before(async () => { site = await h.start(); });
   after(async () => { await site?.stop(); });
@@ -11,7 +11,11 @@ describe('online match by code', { timeout: 600000 }, () => {
   async function match() {
     const host = await site.phone(site.GAME);
     const guest = await site.phone(site.GAME);
-    await h.matchByCode(host, guest, site.GAME);
+    const idHost = await h.setNick(host, 'Ana');
+    const idGuest = await h.setNick(guest, 'Rui');
+    await h.befriend(host, idHost, guest, idGuest);
+    await h.closeDialogs(guest);
+    await h.playWithFriend(host, guest);
     await h.closeDialogs(host);
     await h.closeDialogs(guest);
     return { host, guest };
@@ -54,8 +58,8 @@ describe('online match by code', { timeout: 600000 }, () => {
     await turn(guest, 2);
   });
 
-  it('says when there is no match with the code', async () => {
+  it('says when the match is not there', async () => {
     const page = await site.phone(`${site.GAME}?join=ZZZZZ`);
-    await page.waitForSelector('text=No match found with that code.');
+    await page.waitForSelector('text=Could not connect to your friend.');
   });
 });

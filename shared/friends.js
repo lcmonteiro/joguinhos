@@ -8,16 +8,14 @@
   // do they see you online. There is no server of our own: the profile and the
   // friends live in localStorage.
   //
-  // A friend code is not secret, so two friends also agree on a long secret key.
-  // Each time their pages meet again, both prove they hold it (a random challenge
-  // answered with an HMAC), and only then count as online or may ask to play. The
-  // key is made when they become friends from a match by code, or else the first
-  // time they are connected as friends.
+  // A friend code is not secret, so two friends also agree on a long secret key,
+  // the first time they are connected as friends. Each time their pages meet again,
+  // both prove they hold it (a random challenge answered with an HMAC), and only
+  // then count as online or may ask to play.
   //
   // A game that can be played online registers itself with Friends.setGame(), and
-  // then every online friend gets a Play button. It can also put its own panel
-  // (playing by code) below the friends, with Friends.mount(), so that there is one
-  // menu for everything online.
+  // then every online friend gets a Play button. It can also show the match it is
+  // playing in the same menu, with Friends.mount().
   const root = new URL('..', document.currentScript.src);
   const PEER_SCRIPT = new URL('shared/vendor/peerjs.min.js', root).href;
   const PREFIX = 'joguinhos-user-';
@@ -41,10 +39,11 @@
   function read() {
     profile = load(KEY.profile, null); // {id, nick}
     friends = load(KEY.friends, []);   // [{id, nick}]
-    requests = load(KEY.requests, []); // [{id, nick, key?}] added me, or came in an invite link
+    requests = load(KEY.requests, []); // [{id, nick}] added me, or came in an invite link
     ignored = load(KEY.ignored, []);   // [id] not to be asked about again
     // id -> {key, ok}: ok once the friend is known to have it too. Kept when a
-    // friend is removed, so that adding them again still recognises them.
+    // friend is removed, so that adding them again still recognises them, unless
+    // the key had stopped matching: then removing is how to start again.
     keys = load(KEY.keys, {});
   }
   read();
@@ -82,7 +81,6 @@
     if (!nick) return false;
     profile = { id: profile?.id || randomCode(), nick };
     save(KEY.profile, profile);
-    window.dispatchEvent(new Event('friends:profile'));
     connect();
     beat();
     render();
@@ -93,12 +91,9 @@
     if (!CODE.test(id) || id === profile?.id) return false;
     const asked = requests.find((r) => r.id === id);
     if (!friend(id)) friends.push({ id, nick: clean(nick || asked?.nick) });
-    // A key that came with the request, from a match by code, replaces any older one.
-    if (asked?.key) setKey(id, asked.key, true);
     requests = requests.filter((r) => r.id !== id);
     ignored = ignored.filter((x) => x !== id);
     save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
-    window.dispatchEvent(new Event('friends:change'));
     beat();
     render();
     return true;
@@ -109,17 +104,19 @@
     friends = friends.filter((f) => f.id !== id);
     requests = requests.filter((r) => r.id !== id);
     if (!ignored.includes(id)) ignored.push(id);
+    if (seen.get(id)?.stranger) {
+      delete keys[id];
+      save(KEY.keys, keys);
+      seen.delete(id);
+    }
     save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
-    window.dispatchEvent(new Event('friends:change'));
     send(id, { t: 'bye' }, true);
     render();
   }
 
-  function addRequest(id, nick, key) {
-    if (friend(id) || ignored.includes(id) || id === profile?.id) return;
-    const asked = requests.find((r) => r.id === id);
-    if (asked && (!key || asked.key === key)) return;
-    requests = [...requests.filter((r) => r !== asked), { id, nick: clean(nick), key: key || asked?.key }].slice(-20);
+  function addRequest(id, nick) {
+    if (friend(id) || ignored.includes(id) || id === profile?.id || requests.some((r) => r.id === id)) return;
+    requests = [...requests, { id, nick: clean(nick) }].slice(-20);
     save(KEY.requests, requests);
     render();
   }
@@ -241,45 +238,6 @@
     } else if (msg.t === 'answer') {
       answered(f, msg);
     }
-  }
-
-  // --- Friends made in a match by code --------------------------------------
-
-  /** Whether the other player in a match (known by friend code) can be added, or added again after their key stopped matching. */
-  const canAdd = (id) => CODE.test(id) && id !== profile?.id && (!friend(id) || !!seen.get(id)?.stranger);
-
-  /**
-   * Adds the other player of a match. Returns what to send them over the match
-   * connection, or null after opening the dialog because there is no nickname yet.
-   */
-  function pair(id, nick) {
-    if (!profile) { open(); nickInput.focus(); return null; }
-    if (!canAdd(id)) return null;
-    const key = requests.find((r) => r.id === id)?.key || randomHex(32);
-    setKey(id, key, false);
-    addFriend(id, nick);
-    setKey(id, key, false); // the friendship is one-sided until they add us too
-    seen.delete(id);
-    hangUp(id);             // verify afresh with this key
-    return { id: profile.id, nick: profile.nick, key };
-  }
-
-  /** The other player of a match added us: theirs arrived over the match connection. */
-  function offered(msg) {
-    const id = String(msg?.id || '');
-    if (!CODE.test(id) || id === profile?.id || !SECRET.test(msg.key)) return;
-    if (!friend(id)) {
-      ignored = ignored.filter((x) => x !== id);
-      save(KEY.ignored, ignored);
-      addRequest(id, msg.nick, msg.key);
-      return;
-    }
-    // Already friends here. A key that arrives over a match replaces a settled one;
-    // if both have just added each other, the smaller code's key stands.
-    if (keys[id]?.ok || keys[id]?.key === msg.key || id < profile.id) setKey(id, msg.key, true);
-    seen.delete(id);
-    hangUp(id);
-    beat();
   }
 
   function loadPeer() {
@@ -536,7 +494,7 @@
 
   /**
    * While a match is being set up or played, the game's panel goes to the top.
-   * `hidden` takes it away altogether.
+   * `hidden` takes it away when there is nothing to say.
    */
   function arrange({ active, hidden, link }) {
     const before = active ? $('.nick-form') : null;
@@ -580,7 +538,7 @@
       return {
         f, on,
         status: on ? (s.playing ? `Online · ${s.playing}` : 'Online') : s?.waiting ? 'Has not added you yet'
-          : s?.stranger ? 'Not recognised. Play a match by code to reconnect.' : 'Offline',
+          : s?.stranger ? 'Not recognised. If it is them, you both remove and add each other.' : 'Offline',
         play: on && !!game && !busy && !outgoing,
       };
     }).sort((a, b) => b.on - a.on || nameOf(a.f).localeCompare(nameOf(b.f)));
@@ -667,12 +625,10 @@
   });
 
   window.Friends = {
-    setGame, timing, canAdd, pair, offered, mount, arrange, open,
+    setGame, timing, mount, arrange, open,
     close: () => dialog.close(),
     get isOpen() { return dialog.open; },
     get nick() { return profile?.nick || ''; },
-    get id() { return profile?.id || ''; },
-    wasAskedBy: (id) => requests.some((r) => r.id === id),
   };
 
   // Opened from a friend's invite link: offer to add them.
