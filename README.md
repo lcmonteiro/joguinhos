@@ -55,11 +55,11 @@ games/
 
 ## Friends
 
-Every page has a **Friends** button (`shared/friends.js`). Pick a nickname there, then send your invite link or type a friend's 8-character code. Friendship goes both ways: somebody who adds you shows up as a request until you add them too.
+Every page has a **Friends** button (`shared/friends.js`). In a game that can be played online it is the one menu for everything online: friends, and the match while one is on. Pick a nickname there, then send your invite link or type a friend's 8-character code. Friendship goes both ways: somebody who adds you shows up as a request until you add them too.
 
 A friend is **Online** while they have any page of the site open (there are no notifications when it is closed). In a game that supports it, online friends have a **Play** button: the other one gets a request to accept or reject, and accepting opens the match.
 
-In a match by code, the match dialog offers to add the other player as a friend. A friend code is not secret, so friends also share a long secret key, made when they become friends; on every later meeting each side proves it has it before showing as online.
+A friend code is not secret, so friends also share a long secret key, made the first time they are connected; on every later meeting each side proves it has it before showing as online.
 
 The nickname, code, keys and friends are kept in the browser (`localStorage`), so clearing its data loses them. PeerJS's free broker carries the first handshake. It does not reserve codes: while you are offline, somebody who knows your code could use it.
 
@@ -106,8 +106,8 @@ Plain scripts loaded in this order from `games/football/index.html`; they share 
 | `input.js` | Planning by touch and drawing the plans |
 | `sync.js` | Online match messages |
 | `play.js` | The flow: Go, turn, goal, restart |
-| `online.js` | PeerJS connection and the online dialog |
+| `online.js` | PeerJS connection and the match section of the online menu |
 
 ## Online play (football)
 
-`games/football/online.js` connects two phones over WebRTC with [PeerJS](https://peerjs.com) (vendored in `shared/vendor/`, MIT). The host taps the globe button, then **Host a match**, and shares the link or 5-character code; the guest opens it and plays red. PeerJS's free public broker is used only for the first handshake; moves then go phone to phone. The host runs the match and sends the result after each turn. PeerJS also supplies a free TURN relay for networks that block direct links. If the link drops mid-match, both phones keep the match and try to reconnect for about a minute; losing only the matchmaking service does not interrupt it.
+Online matches are between friends: ask an online friend with **Play**, and they accept or reject. `games/football/online.js` then connects the two phones over WebRTC with [PeerJS](https://peerjs.com) (vendored in `shared/vendor/`, MIT): the one who asked hosts the match under a throwaway code, which nobody sees, and plays blue. PeerJS's free public broker is used only for the first handshake; moves then go phone to phone. The host runs the match and sends the result after each turn. PeerJS also supplies a free TURN relay for networks that block direct links. If the link drops mid-match, both phones keep the match and try to reconnect for about a minute; losing only the matchmaking service does not interrupt it.

@@ -122,16 +122,13 @@ async function befriend(a, idA, b, idB) {
 
 const online = (page, state) => page.waitForFunction((s) => window.FootballOnline?.state === s, state);
 
-/** The host shares a code and the guest joins with it. Both end up in the match. */
-async function matchByCode(host, guest, game) {
-  await closeDialogs(host);
-  await host.click('.online-open');
-  await host.click('.online-dialog .host');
-  await host.waitForFunction(() => document.querySelector('.online-dialog .code').textContent.length === 5);
-  const code = await host.textContent('.online-dialog .code');
-  await guest.goto(`${game}?join=${code}`);
-  await online(guest, 'connected');
-  await online(host, 'connected');
+/** `a` asks `b`, already a friend and on the game page, to play. Both end up in the match. */
+async function playWithFriend(a, b) {
+  await openFriends(a);
+  await a.click(`${FRIENDS} li .play`);
+  await b.click('.friends-ask[open] .accept');
+  await online(a, 'connected');
+  await online(b, 'connected');
 }
 
-module.exports = { start, FRIENDS, stored, closeDialogs, openFriends, setNick, typeFriendCode, befriend, online, matchByCode };
+module.exports = { start, FRIENDS, stored, closeDialogs, openFriends, setNick, typeFriendCode, befriend, online, playWithFriend };

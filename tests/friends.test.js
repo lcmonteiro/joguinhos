@@ -81,6 +81,9 @@ describe('friends', { timeout: 600000 }, () => {
       await h.closeDialogs(b);
       await h.openFriends(a);
       await a.click(`${FRIENDS} li .play`);
+      // One menu: while a friend is being asked, there is no match code to show.
+      await b.waitForSelector('.friends-ask[open]');
+      assert.equal(await a.locator('.online-panel').isVisible(), false);
       await b.click('.friends-ask[open] .accept');
       await h.online(a, 'connected');
       await h.online(b, 'connected');
@@ -109,23 +112,19 @@ describe('friends', { timeout: 600000 }, () => {
     assert.equal(await a.locator(`${FRIENDS} li.online`).count(), 0);
   });
 
-  it('makes friends from a match by code, sharing a key', async () => {
-    const a = await site.phone(site.GAME);
-    const b = await site.phone(site.GAME);
-    await h.setNick(a, 'Ana');
-    await h.setNick(b, 'Rui');
-    await h.matchByCode(a, b, site.GAME);
-
-    await a.click('.online-dialog[open] .befriend');
-    await b.click('.befriend:text-is("Accept Ana as a friend")');
-
+  it('starts again, by removing and adding, when the key was lost', async () => {
+    const { a, b, idA, idB } = await pair();
+    await b.evaluate(() => localStorage.removeItem('joguinhos:keys'));
+    await b.evaluate((id) => localStorage.setItem('joguinhos:keys', JSON.stringify({ [id]: { key: '0'.repeat(64), ok: true } })), idA);
+    await b.reload();
     for (const page of [a, b]) {
-      await page.goto(site.HOME);
       await h.openFriends(page);
-      await page.waitForSelector(`${FRIENDS} li.online`);
+      await page.waitForSelector('text=Not recognised');
     }
-    const [keyA, keyB] = [await h.stored(a, 'keys'), await h.stored(b, 'keys')].map((keys) => Object.values(keys)[0]);
-    assert.match(keyA.key, /^[0-9a-f]{64}$/);
-    assert.deepEqual(keyA, keyB);
+    for (const page of [a, b]) {
+      await page.click(`${FRIENDS} li .remove`);
+      await page.click(`${FRIENDS} li .remove:text-is("Remove?")`);
+    }
+    await h.befriend(a, idA, b, idB);
   });
 });
