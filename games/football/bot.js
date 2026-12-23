@@ -5,9 +5,9 @@
   // - with the ball, "casa grande" (a big house): spread across the width and the
   //   length of the pitch, and move into empty space where a pass can reach you;
   // - without it, "casa pequena" (a small house): close together between the ball
-  //   and your own goal, one player pressing and another covering behind. The
-  //   other two mark by zone: an opponent who comes into a zone is marked close,
-  //   from the goal side.
+  //   and your own goal. Only one player goes to the ball; a second stays behind
+  //   him as cover. The other two mark by zone: an opponent who comes into a zone
+  //   is marked close, from the goal side.
   //
   // It only looks at where everybody is now, never at the blue team's plans.
   const F = window.Football;
@@ -27,6 +27,9 @@
   const MARK = 34;               // how close he stands to the opponent he marks
   const BEHIND = 130;            // an opponent this far behind the ball is left alone
   const GOAL = { x: FIELD.right, y: FIELD.cy }; // the goal red defends
+  // Only the presser comes nearer the ball than this: any closer and the ball
+  // draws a player to it (magnet.js).
+  const CLEAR = F.constants.PULL_RANGE + 8;
 
   const foes = () => players.filter((p) => p.team !== CPU);
   /** How far the nearest opponent is from a spot. */
@@ -87,6 +90,32 @@
     return inside(lerp(from.x, GOAL.x, t), lerp(from.y, GOAL.y, t));
   }
 
+  /** How near the straight run from p to `to` comes to the ball. */
+  function passes(p, to) {
+    const dx = to.x - p.x;
+    const dy = to.y - p.y;
+    const t = clamp(((ball.x - p.x) * dx + (ball.y - p.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(p.x + dx * t - ball.x, p.y + dy * t - ball.y);
+  }
+
+  /**
+   * The spot nearest to `place` that p can run to without joining in on the ball:
+   * he ends well away from it and does not cross it on the way.
+   */
+  function stayOff(p, place) {
+    const spots = [limitPlayer(p, place.x, place.y), p];
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12;
+      const [x, y] = [Math.cos(a), Math.sin(a)];
+      spots.push(limitPlayer(p, ball.x + x * (CLEAR + 5), ball.y + y * (CLEAR + 5)));
+      spots.push(limitPlayer(p, p.x + x * MAX_MOVE, p.y + y * MAX_MOVE));
+    }
+    const near = Math.min(dist(p, ball), CLEAR) - 1; // one already close only has to leave
+    const clear = spots.filter((s) => s && dist(s, ball) >= CLEAR && passes(p, s) >= near);
+    clear.sort((a, b) => dist(a, place) - dist(b, place));
+    return clear[0] || limitPlayer(p, place.x, place.y) || p;
+  }
+
   /**
    * "Casa pequena", marking by zone: one covers on the ball's way to goal, and two
    * hold a zone each behind him. An opponent in a zone is marked from the goal
@@ -95,8 +124,10 @@
   function defend(defenders, owner) {
     const middle = lerp(FIELD.cy, ball.y, 0.45);
     const zone = (y) => ({ x: clamp(ball.x + 150, FIELD.left + 60, FIELD.right - 90), y });
-    const cover = goalSide(ball, 80);
-    const pairs = assign(defenders, [cover, zone(middle - 90), zone(middle + 90)]);
+    const cover = goalSide(ball, CLEAR + 7);
+    const places = [cover, zone(middle - 90), zone(middle + 90)];
+    if (defenders.length > places.length) places.push(zone(middle));
+    const pairs = assign(defenders, places);
     const targets = new Map(pairs);
     const free = pairs.filter(([, place]) => place !== cover);
     // The opponents off the ball, the nearest to goal first.
@@ -112,7 +143,10 @@
       const [[p]] = free.splice(near, 1);
       targets.set(p, goalSide(q, MARK));
     }
-    for (const [p, place] of targets) setPlayerPlan(p, place.x, place.y);
+    for (const [p, place] of targets) {
+      const spot = stayOff(p, place);
+      setPlayerPlan(p, spot.x, spot.y);
+    }
   }
 
   /**
@@ -196,10 +230,13 @@
     const field = mine.filter((p) => !p.keeper);
     const owner = holder();
 
-    // Keeper: stay on the line facing the ball, and go for it when it comes close.
+    // Keeper: stay on the line facing the ball. He goes for it when it is close and
+    // he is the nearest to it; then no other red player does.
+    let keeperGoes = false;
     if (owner !== keeper) {
-      const close = dist(ball, keeper) < 90 && owner?.team !== CPU;
-      if (close) setPlayerPlan(keeper, ball.x, ball.y);
+      keeperGoes = owner?.team !== CPU && dist(ball, keeper) < 90
+        && field.every((p) => dist(keeper, ball) < dist(p, ball));
+      if (keeperGoes) setPlayerPlan(keeper, ball.x, ball.y);
       else setPlayerPlan(keeper, FIELD.right - 22, clamp(ball.y, FIELD.cy - 35, FIELD.cy + 35));
     }
 
@@ -219,8 +256,12 @@
       return;
     }
 
-    // Without the ball: the nearest goes for it, getting goal side first, and the others mark.
+    // Without the ball: one goes for it, getting goal side first, and the others mark.
     const [presser, ...others] = [...field].sort((a, b) => dist(a, ball) - dist(b, ball));
+    if (keeperGoes) {
+      defend([presser, ...others], owner); // one of them is the cover
+      return;
+    }
     const press = presser.x > ball.x ? ball : goalSide(ball, CONTACT - 6);
     setPlayerPlan(presser, press.x, press.y);
     defend(others, owner);
