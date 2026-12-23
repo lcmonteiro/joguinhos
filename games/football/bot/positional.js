@@ -1,10 +1,10 @@
 (function () {
-  // The default bot, "casas": casa grande with the ball, casa pequena without it.
-  // Its rules are described in REGRAS.md.
+  // The default bot, "positional": a big house with the ball, a small house without it.
+  // Its rules are described in RULES.md.
   const F = window.Football;
   const { keep, pressAndMark, spreadOut, onBall, kickOff, shoot, passForward, passUnderPressure, passAnywhere, clear, carry } = F.botRules;
 
-  F.bots.add('casas', {
+  F.bots.add('positional', {
     settings: {
       shootFrom: 330,            // how far from the goal line it shoots
       wing: 65,                  // how far in from the side line a wide player stands

@@ -84,10 +84,10 @@ A keeper without the ball always faces it, so he steps sideways or back without 
 
 The red team follows the basic ideas of football, so that children can learn positioning by watching it:
 
-- **With the ball, "casa grande" (a big house):** it spreads out, with a player on each wing and one ahead or behind, and the others move into empty space where a pass can reach them. It passes to a free team-mate further forward, passes back or sideways when pressed, and otherwise runs into the space ahead. Close to goal it shoots.
-- **Without the ball, "casa pequena" (a small house):** only the nearest player goes to the ball, and the others close up between the ball and their goal, one staying behind him as cover. The other two mark by zone: an opponent who comes into a zone is marked close, from the goal side.
+- **With the ball, a "big house":** it spreads out, with a player on each wing and one ahead or behind, and the others move into empty space where a pass can reach them. It passes to a free team-mate further forward, passes back or sideways when pressed, and otherwise runs into the space ahead. Close to goal it shoots.
+- **Without the ball, a "small house":** only the nearest player goes to the ball, and the others close up between the ball and their goal, one staying behind him as cover. The other two mark by zone: an opponent who comes into a zone is marked close, from the goal side.
 
-It only looks at where everybody is, never at your plans. Its rules are listed in [`games/football/bot/REGRAS.md`](games/football/bot/REGRAS.md), which also says how to add rules, scenarios and other bots.
+It only looks at where everybody is, never at your plans. Its rules are listed in [`games/football/bot/RULES.md`](games/football/bot/RULES.md), which also says how to add rules, scenarios and other bots.
 
 ## Football board themes
 
@@ -110,7 +110,7 @@ Plain scripts loaded in this order from `games/football/index.html`; they share 
 | `magnet.js` | The pull of the ball on nearby players |
 | `bounce.js` | The ball popping up and flying in a parabola |
 | `turn.js` | Plays a turn out in fixed steps and spots goals (passes and shots move here) |
-| `bot/` | The computer opponent: rules, scenarios and bot types ([how to change it](games/football/bot/REGRAS.md), in Portuguese) |
+| `bot/` | The computer opponent: rules, scenarios and bot types ([how to change it](games/football/bot/RULES.md)) |
 | `controls.js` | Scoreboard and Go button |
 | `input.js` | Planning by touch and drawing the plans |
 | `sync.js` | Online match messages |

@@ -90,7 +90,7 @@ test('another bot can be added and picked', async () => {
     F.match.kicker = null;
     window.FootballPlay.planCpu();
     const still = F.match.plans.size;
-    F.bots.add('still', F.bots.variant('casas', { settings: { shootFrom: 0 } }));
+    F.bots.add('still', F.bots.variant('positional', { settings: { shootFrom: 0 } }));
     window.FootballPlay.planCpu();
     return [still, F.match.plans.size > 0];
   });

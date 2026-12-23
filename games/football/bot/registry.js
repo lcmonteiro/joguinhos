@@ -1,12 +1,12 @@
 (function () {
   // The computer opponents. Each one is added here under a name, and the game plays
-  // the one named in the page's address (?bot=<name>), or the default. REGRAS.md in
+  // the one named in the page's address (?bot=<name>), or the default. RULES.md in
   // this folder says how to add rules, scenarios and bots.
   const F = window.Football;
   const { players } = window.FootballScene.scene;
 
   const CPU = 'away';            // red, which attacks the left goal
-  const DEFAULT = 'casas';
+  const DEFAULT = 'positional';
   const bots = new Map();
 
   /**

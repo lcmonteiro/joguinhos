@@ -22,7 +22,7 @@
   }
 
   /**
-   * "Casa pequena", marking by zone: one covers on the ball's way to goal, and two
+   * "Small house", marking by zone: one covers on the ball's way to goal, and two
    * hold a zone each behind him. An opponent in a zone is marked from the goal
    * side, so that he is never left far away with a clear run at goal.
    */
@@ -56,7 +56,7 @@
 
   /**
    * Without the ball: one goes for it, getting goal side first, and the others
-   * make the "casa pequena". If the keeper is going, one of them covers instead.
+   * make the "small house". If the keeper is going, one of them covers instead.
    */
   function pressAndMark(turn) {
     const [presser, ...others] = [...turn.field].sort((a, b) => dist(a, ball) - dist(b, ball));

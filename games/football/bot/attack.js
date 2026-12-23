@@ -9,7 +9,7 @@
   const { limitPlayer, setPlayerPlan, setBallPlan, holder } = F;
   const { room, open, assign, inside } = F.botTools;
 
-  /** "Casa grande": the places of the team with the ball, far apart. */
+  /** "Big house": the places of the team with the ball, far apart. */
   function bigHouse(count, wing) {
     const top = FIELD.top + wing;
     const bottom = FIELD.bottom - wing;
@@ -50,7 +50,7 @@
     return best.spot;
   }
 
-  /** Players off the ball spread out into the "casa grande". */
+  /** Players off the ball spread out into the "big house". */
   function spreadOut(turn) {
     const { owner, field } = turn;
     // The one a kick-off is for waits for it.
