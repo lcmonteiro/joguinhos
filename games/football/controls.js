@@ -34,7 +34,7 @@
 
   /** Shows the score, who has the ball, the turn and what the Go button can do now. */
   function update() {
-    const { plans, ballPlan, phase, turn, score, online, locked, offline, me } = F.match;
+    const { plans, ballPlan, phase, turn, score, online, locked, offline, me, friendName } = F.match;
     const friendReady = F.sync.friendReady();
     const moves = plans.size + (ballPlan ? 1 : 0);
     const owner = F.holder()?.team;
@@ -46,7 +46,7 @@
     bar.querySelector('.turn').textContent = `Turn ${turn}`;
     bar.querySelector(`.team.${me} .name`).textContent = 'You';
     bar.querySelector(`.team.${F.other(me)} .name`).textContent = !online ? 'CPU'
-      : friendReady ? 'Ready ✓' : 'Friend';
+      : friendReady ? 'Ready ✓' : friendName || 'Friend';
     const status = bar.querySelector('.net-status');
     status.hidden = !online;
     status.textContent = !online ? ''

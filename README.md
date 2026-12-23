@@ -1,6 +1,6 @@
 # joguinhos
 
-Small games made with plain JavaScript and HTML. No build step, no dependencies.
+Small games made with plain JavaScript and HTML. No build step, and the site needs no packages (only the tests do).
 
 ## Play
 
@@ -12,18 +12,31 @@ One-time setup: in the repository's **Settings → Pages**, set **Source** to **
 
 You can also open `index.html` straight from disk: the games use plain `<script>` tags, so no server is needed.
 
+## Tests
+
+```
+npm ci
+npx playwright install chromium   # once
+npm test
+```
+
+The tests in `tests/` cover friends and online play: several headless browsers connect to each other over real WebRTC, through a PeerJS broker started by the tests. GitHub runs them on every pull request (`.github/workflows/test.yml`). They do not use PeerJS's public broker or two real phones.
+
 ## Structure
 
 ```
 .github/workflows/
   pages.yml           Deploys the site to GitHub Pages
+  test.yml            Runs the tests on every pull request
 .nojekyll             Tells GitHub Pages to serve files as they are
 index.html            Launcher page that lists every game
 shared/
   engine.js           Game loop, keyboard and pointer input, collision and storage helpers
   theme.js            Light and dark mode, shared by every page
+  friends.js          Nickname, friends and requests to play (friends.css styles it)
   physics/            Simple physics for round things: paths that stop at obstacles, pushing apart
   style.css           Shared styles for the launcher and game pages
+tests/                Tests of friends and online play
 games/
   games.js            Registry of games shown on the launcher
   _template/          Copy this to start a new game
@@ -39,6 +52,18 @@ games/
 2. Change the title in its `index.html` and write the game in `game.js`. Engine helpers are on `window.Engine`.
 3. Add an entry for it in `games/games.js`. An `art` field with an inline SVG gives its card a picture; without it the card shows the emoji.
 4. Give it colours for light and dark mode (see below). The template already does.
+
+## Friends
+
+Every page has a **Friends** button (`shared/friends.js`). Pick a nickname there, then send your invite link or type a friend's 8-character code. Friendship goes both ways: somebody who adds you shows up as a request until you add them too.
+
+A friend is **Online** while they have any page of the site open (there are no notifications when it is closed). In a game that supports it, online friends have a **Play** button: the other one gets a request to accept or reject, and accepting opens the match.
+
+In a match by code, the match dialog offers to add the other player as a friend. A friend code is not secret, so friends also share a long secret key, made when they become friends; on every later meeting each side proves it has it before showing as online.
+
+The nickname, code, keys and friends are kept in the browser (`localStorage`), so clearing its data loses them. PeerJS's free broker carries the first handshake. It does not reserve codes: while you are offline, somebody who knows your code could use it.
+
+To support requests in a new game, load `shared/friends.js` and call `Friends.setGame({ id, title, busy(), host(), join(code), cancel() })`, where `host()` resolves with a match code (see `games/football/online.js`).
 
 ## Light and dark mode
 

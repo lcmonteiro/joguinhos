@@ -1,0 +1,12 @@
+{
+  "name": "joguinhos",
+  "private": true,
+  "description": "The site needs no build and no packages; these are only for the tests.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-force-exit \"tests/*.test.js\""
+  },
+  "devDependencies": {
+    "peer": "1.0.2",
+    "playwright": "1.63.0"
+  }
+}
