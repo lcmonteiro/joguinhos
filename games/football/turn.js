@@ -28,8 +28,8 @@
   /** Turns the current plans into a turn ready to be played, and clears them. */
   function create() {
     const { plans } = F.match;
-    // A throw-in is always thrown: with no target it goes straight in.
-    const ballPlan = F.match.ballPlan || (F.match.throwIn ? F.straightThrow() : null);
+    // A throw-in and a kick-off are always played, even with no target chosen.
+    const ballPlan = F.match.ballPlan || F.forcedBall();
     const owner = F.holder();
     const run = {
       t: 0,
@@ -52,6 +52,7 @@
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
     F.clearPlans();
     F.match.throwIn = null;
+    F.match.kicker = null;
     return run;
   }
 

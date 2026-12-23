@@ -21,10 +21,17 @@ describe('online match', { timeout: 600000 }, () => {
     return { host, guest };
   }
 
+  // The host takes the first kick-off, and Go waits for its pass.
+  const planPass = (page) => page.evaluate(() => {
+    window.Football.setBallPlan(300, 220);
+    window.Football.controls.update();
+  });
+
   const turn = (page, n) => page.waitForSelector(`.scoreboard .turn:text-is("Turn ${n}")`);
 
   it('plays a turn once both have pressed Go', async () => {
     const { host, guest } = await match();
+    await planPass(host);
     await guest.click('.go');
     await host.waitForSelector('.team.away .name:text-is("Ready ✓")');
     await host.click('.go');
@@ -52,6 +59,7 @@ describe('online match', { timeout: 600000 }, () => {
     await h.online(host, 'connected');
     await h.closeDialogs(host);
     await h.closeDialogs(guest);
+    await planPass(host);
     await guest.click('.go');
     await host.click('.go');
     await turn(host, 2);
