@@ -25,8 +25,12 @@
       else setPlayerPlan(keeper, FIELD.right - 22, clamp(ball.y, goalY - 35, goalY + 35));
     }
 
+    let receiver = null;         // who the kick-off is for: he waits for it
     if (owner?.team === CPU) {
-      if (owner === F.match.throwIn) {
+      if (owner === F.match.kicker) {
+        receiver = F.kickoffMate();
+        setBallPlan(receiver.x, receiver.y);
+      } else if (owner === F.match.throwIn) {
         // Throw to the most advanced team-mate it can reach, else straight in.
         const open = field.filter((r) => r !== owner && dist(r, ball) <= MAX_KICK)
           .filter((r) => { const end = firstStop(r.x, r.y); return end && dist(end, r) < CONTACT + 8; })
@@ -60,7 +64,7 @@
     }
 
     // Everybody else: attackers push forward, defenders press the ball or hold their shape.
-    const others = field.filter((p) => p !== owner);
+    const others = field.filter((p) => p !== owner && p !== receiver);
     const byBall = [...others].sort((a, b) => dist(a, ball) - dist(b, ball));
     byBall.forEach((p, i) => {
       if (F.match.plans.has(p)) return;

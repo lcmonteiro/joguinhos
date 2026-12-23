@@ -55,6 +55,7 @@
       pos: players.map((p) => [p.x, p.y]),
       ball: [ball.x, ball.y],
       throwIn: players.indexOf(match.throwIn), // -1 when there is none
+      kicker: players.indexOf(match.kicker),
       zone: match.zone,
       score, turn, phase, scorer, resumed,
     });
@@ -98,6 +99,7 @@
     match.phase = msg.phase;
     match.run = null;
     match.throwIn = players[msg.throwIn] || null;
+    match.kicker = players[msg.kicker] || null;
     match.zone = msg.zone || null;
     if (match.throwIn) match.throwIn.heading = match.throwIn.y < S.FIELD.cy ? Math.PI / 2 : -Math.PI / 2;
     if (msg.phase === 'plan') {
