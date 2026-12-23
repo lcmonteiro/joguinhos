@@ -7,16 +7,29 @@
   const { dist, clamp, lerp, smoothstep, angleDiff, firstHit, freeSpot, nearest } = window.Physics;
   const { FIELD, GOAL_HALF, BALL_R: B, scene, headingOf } = S;
   const { players, ball } = scene;
-  const { GAP, CONTACT } = F.constants;
+  const { GAP, CONTACT, MAX_KICK } = F.constants;
 
   const TURN_SECONDS = 1.4;      // how long the moves take to play out
   const TICK = 1 / 120;          // fixed simulation step, so every screen plays a turn the same way
   const TURN_RATE = 14;          // how fast a player turns (radians per second)
   const BAR = 30;                // a ball higher than this goes over a goal, not into it
 
+  // How far along a pass or shot is at u (0..1) of the turn. It leaves the foot at
+  // full speed and slows to a stop: its speed is the parabola 1.5 * (1 - u * u),
+  // so it peaks as high as a player's run of the same length, but at the start.
+  const kicked = (u) => (3 * u - u * u * u) / 2;
+
+  /** Whether a kick to `to` is a shot: aimed on or past the goal line of the other team, between the posts. */
+  function isShot(passer, to) {
+    if (!passer || Math.abs(to.y - FIELD.cy) > GOAL_HALF) return false;
+    return S.TEAMS[passer.team].dir > 0 ? to.x >= FIELD.right - B : to.x <= FIELD.left + B;
+  }
+
   /** Turns the current plans into a turn ready to be played, and clears them. */
   function create() {
-    const { plans, ballPlan } = F.match;
+    const { plans } = F.match;
+    // A throw-in is always thrown: with no target it goes straight in.
+    const ballPlan = F.match.ballPlan || (F.match.throwIn ? F.straightThrow() : null);
     const owner = F.holder();
     const run = {
       t: 0,
@@ -29,11 +42,16 @@
       pulled: new Map(),       // how much of that the ball has pulled him (magnet.js)
       attracted: new Set(),    // the players the ball is drawing right now
       moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y })),
-      ball: ballPlan && { passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
+      ball: ballPlan && {
+        passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false,
+        // A throw-in is never a shot.
+        shot: !F.match.throwIn && isShot(owner, ballPlan),
+      },
     };
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
     F.clearPlans();
+    F.match.throwIn = null;
     return run;
   }
 
@@ -53,7 +71,7 @@
       if (F.playerOk(p, x, y)) { p.x = x; p.y = y; }
     }
 
-    F.magnet.pull(run, dt);
+    F.magnet.pull(run, dt, before);
     // How fast everybody is coming, before the pushing and shoving.
     const velocity = new Map(players.map((p, i) => [p, { x: (p.x - before[i].x) / dt, y: (p.y - before[i].y) / dt }]));
     F.jostle.jostle(run, dt);
@@ -63,8 +81,12 @@
 
     const b = run.ball;
     if (b && !b.stopped) {
-      const x = lerp(b.sx, b.tx, s);
-      const y = lerp(b.sy, b.ty, s);
+      // A shot is hit as hard as the longest kick, however near the goal is, so it
+      // gets there before the turn is over.
+      let k = kicked(Math.min(1, run.t / TURN_SECONDS));
+      if (b.shot) k = Math.min(1, (k * MAX_KICK) / Math.max(1, Math.hypot(b.tx - b.sx, b.ty - b.sy)));
+      const x = lerp(b.sx, b.tx, k);
+      const y = lerp(b.sy, b.ty, k);
       // The ball stops when it meets a player, other than the one who played it,
       // unless they meet so hard that it flies up.
       const hit = firstHit(ball, x, y, players.filter((p) => p !== b.passer));
@@ -82,14 +104,17 @@
 
     face(run, before, dt);
 
-    return run.t >= run.end;
+    const over = run.t >= run.end;
+    if (over) F.match.zone = null; // the restart has been played
+    return over;
   }
 
   const towardsBall = (p) => Math.atan2(ball.y - p.y, ball.x - p.x);
 
   /**
    * Turns everybody a step towards where he should look: at the ball when it is
-   * drawing him, or when he has it and is standing; otherwise the way he is going
+   * drawing him, or when he has it and is standing, and a keeper without the ball
+   * always (he steps sideways or back watching it); otherwise the way he is going
    * (which, on the ball, is where dribble.js then puts it: in front of him).
    */
   function face(run, before, dt) {
@@ -99,7 +124,7 @@
       const dy = p.y - before[i].y;
       const moved = Math.hypot(dx, dy) > 0.05;
       let want;
-      if (run.attracted.has(p) || (p === owner && !moved)) want = towardsBall(p);
+      if (run.attracted.has(p) || (p === owner && !moved) || (p.keeper && p !== owner)) want = towardsBall(p);
       else if (moved) want = Math.atan2(dy, dx);
       else return;
       const from = headingOf(p);
@@ -107,10 +132,12 @@
     });
   }
 
-  /** Whoever has the ball now looks straight at it, so it is in front of him. */
+  /** Whoever has the ball now looks straight at it, so it is in front of him; so do the keepers. */
   function faceBall() {
     const owner = F.holder();
-    if (owner) owner.heading = towardsBall(owner);
+    // A thrower has it on his head, and keeps facing straight in.
+    if (owner && owner !== F.match.throwIn) owner.heading = towardsBall(owner);
+    for (const p of players) if (p.keeper && p !== owner) p.heading = towardsBall(p);
   }
 
   /** A ball a player ended up on top of is pushed out beside him, the way he was heading. */

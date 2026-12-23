@@ -8,8 +8,10 @@
   const { MAX_MOVE, MAX_KICK } = F.constants;
   const { setPlayerPlan, setBallPlan } = F;
 
-  // While planning, a player's arrow points along his planned path.
+  // While planning, a player's arrow points along his planned path. A keeper without
+  // the ball keeps his on the ball, however he is going to move.
   hooks.aim = (p) => {
+    if (p.keeper && F.holder() !== p) return undefined;
     const plan = F.match.phase === 'plan' && F.match.plans.get(p);
     return plan ? Math.atan2(plan.y - p.y, plan.x - p.x) : undefined;
   };
@@ -40,8 +42,10 @@
 
   /** The element of yours under a point: the ball (when you have it) or one of your players. */
   function pick(pt) {
-    const own = players.filter((p) => p.team === F.match.me).map((p) => [p, p, PLAYER_TOUCH]);
-    if (F.holder()?.team === F.match.me) own.push(['ball', ball, BALL_TOUCH]);
+    // A thrower can't move, so touching him picks up the ball on his head.
+    const { me, throwIn } = F.match;
+    const own = players.filter((p) => p.team === me && p !== throwIn).map((p) => [p, p, PLAYER_TOUCH]);
+    if (F.holder()?.team === me) own.push(['ball', ball, throwIn ? PLAYER_TOUCH : BALL_TOUCH]);
     return nearestAt(pt, own);
   }
 
@@ -122,7 +126,27 @@
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
 
+  /** The circle the other team has to stay out of while a restart is taken. */
+  function drawZone() {
+    const { zone } = F.match;
+    if (!zone) return;
+    const ctx = S.ctx;
+    const color = S.theme()[F.other(zone.team)].line;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
+    ctx.clip();
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    S.circle(zone.x, zone.y, F.constants.BACK_OFF);
+    ctx.globalAlpha = 0.08; ctx.fill();
+    ctx.globalAlpha = 0.6; ctx.stroke();
+    ctx.restore();
+  }
+
   hooks.under = function () {
+    drawZone();
     const { phase, selected, plans, ballPlan, me } = F.match;
     if (phase !== 'plan') return;
     const ctx = S.ctx;

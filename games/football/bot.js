@@ -26,7 +26,13 @@
     }
 
     if (owner?.team === CPU) {
-      if (owner === keeper) {
+      if (owner === F.match.throwIn) {
+        // Throw to the most advanced team-mate it can reach, else straight in.
+        const open = field.filter((r) => r !== owner && dist(r, ball) <= MAX_KICK)
+          .filter((r) => { const end = firstStop(r.x, r.y); return end && dist(end, r) < CONTACT + 8; })
+          .sort((a, b) => a.x - b.x)[0];
+        if (open) setBallPlan(open.x, open.y);
+      } else if (owner === keeper) {
         // Clear it up the pitch.
         setBallPlan(keeper.x - MAX_KICK, clamp(ball.y + (Math.random() - 0.5) * 200, FIELD.top + 60, FIELD.bottom - 60));
       } else if (owner.x - FIELD.left < 330) {

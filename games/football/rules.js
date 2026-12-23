@@ -15,6 +15,7 @@
   const BOX = 110;               // depth of the penalty area; keepers stay inside
   const OUT_REACH = B + 6;       // how far past a line a pass or shot can be aimed
   const BACK_OFF = 60;           // how far opponents stand from a restart
+  const THROW_AHEAD = 100;       // a throw-in with no target goes this far straight in
 
   const kickoffSpots = players.map((p) => ({ x: p.x, y: p.y }));
   const spotOf = (p) => kickoffSpots[players.indexOf(p)];
@@ -26,6 +27,8 @@
     plans: new Map(),            // player -> { x, y }
     ballPlan: null,              // { x, y } or null: a pass or shot
     selected: null,              // a player, 'ball' or null
+    throwIn: null,               // the player about to take a throw-in, ball on his head
+    zone: null,                  // { x, y, team }: for a restart turn, only `team` may come near
     run: null,                   // the turn being played out (see turn.js)
     // The team you control: blue ('home') alone or as the host of an online match,
     // red ('away') as the guest of one.
@@ -55,6 +58,12 @@
 
   function playerOk(p, x, y) {
     if (!onPitch(x, y, R)) return false;
+    // Around a restart opponents can't come in (one already inside may only move away).
+    const { zone } = match;
+    if (zone && p.team !== zone.team) {
+      const d = Math.hypot(x - zone.x, y - zone.y);
+      if (d < BACK_OFF && d < dist(p, zone)) return false;
+    }
     if (p.keeper) {
       const inX = p.team === 'home' ? x <= FIELD.left + BOX - R : x >= FIELD.right - BOX + R;
       if (!inX || Math.abs(y - FIELD.cy) > BOX - R) return false;
@@ -69,6 +78,7 @@
    * Returns { x, y } or null when the player would not move.
    */
   function limitPlayer(p, tx, ty) {
+    if (p === match.throwIn) return null; // he throws before he moves
     const end = sweep(p, tx, ty, {
       maxDistance: MAX_MOVE,
       inside: (x, y) => playerOk(p, x, y),
@@ -109,12 +119,21 @@
    * can be planned; one who is in the way when it plays out stops the ball (turn.js).
    * Returns { x, y } or null when the ball would not move.
    */
-  const limitBall = (tx, ty) => sweepBall(tx, ty, []);
+  const limitBall = (tx, ty) => sweepBall(tx, intoPitch(ty), []);
+
+  /** A throw-in can't be thrown outwards: keeps its target on the pitch side of the thrower. */
+  function intoPitch(ty) {
+    if (!match.throwIn) return ty;
+    return match.throwIn.y < FIELD.cy ? Math.max(ty, ball.y) : Math.min(ty, ball.y);
+  }
+
+  /** Where the ball goes when a throw-in is played with no target: straight in. */
+  const straightThrow = () => limitBall(ball.x, ball.y + (ball.y < FIELD.cy ? THROW_AHEAD : -THROW_AHEAD));
 
   /** Where the ball would be stopped on its way to (tx, ty), with everybody standing still. */
   function firstStop(tx, ty) {
     const passer = holder();
-    return sweepBall(tx, ty, players.filter((p) => p !== passer));
+    return sweepBall(tx, intoPitch(ty), players.filter((p) => p !== passer));
   }
 
   function setPlayerPlan(p, x, y) {
@@ -138,6 +157,8 @@
 
   function kickoff(team) {
     players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; delete p.heading; });
+    match.throwIn = null;
+    match.zone = null;
     ball.z = 0;
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
@@ -150,15 +171,28 @@
   // --- Restart after the ball goes out --------------------------------------
 
   /**
-   * Gives the ball to `team` near where it left the pitch: to its keeper behind its
-   * own end line (a goal kick), otherwise to its closest player. Opponents stand off.
+   * Gives the ball to `team` near where it left the pitch. Over a side line it is a
+   * throw-in: the closest player stands at the line, facing straight in, with the ball
+   * on his head. Behind its own end line its keeper takes a goal kick, and elsewhere
+   * the closest player plays it. Opponents stand off.
    */
   function restart(team) {
     ball.z = 0;
+    match.throwIn = null;
+    match.zone = null;           // everybody has to be able to step away first
+    const sideLine = (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B)
+      && ball.x >= FIELD.left - B && ball.x <= FIELD.right + B;
     const ownEnd = team === 'home' ? ball.x < FIELD.left - B : ball.x > FIELD.right + B;
     const mine = players.filter((p) => p.team === team);
     let taker;
-    if (ownEnd) {
+    if (sideLine) {
+      const top = ball.y < FIELD.cy;
+      const spot = { x: clamp(ball.x, FIELD.left + R, FIELD.right - R), y: top ? FIELD.top + R : FIELD.bottom - R };
+      taker = nearest(mine.filter((p) => !p.keeper), spot.x, spot.y);
+      Object.assign(taker, spot);
+      Object.assign(ball, spot);
+      match.throwIn = taker;
+    } else if (ownEnd) {
       taker = mine.find((p) => p.keeper);
       ball.x = team === 'home' ? FIELD.left + 50 : FIELD.right - 50;
       ball.y = FIELD.cy;
@@ -167,13 +201,15 @@
       taker = nearest(mine.filter((p) => !p.keeper), ball.x, ball.y);
     }
     // He stands on the pitch side of the ball (on his own goal's side for a goal kick).
-    const to = ownEnd ? { x: ownLine(team), y: FIELD.cy } : { x: FIELD.cx, y: FIELD.cy };
-    const len = dist(ball, to) || 1;
-    Object.assign(taker, clampToPitch(
-      ball.x + ((to.x - ball.x) / len) * (CONTACT + 1),
-      ball.y + ((to.y - ball.y) / len) * (CONTACT + 1),
-      R,
-    ));
+    if (!sideLine) {
+      const to = ownEnd ? { x: ownLine(team), y: FIELD.cy } : { x: FIELD.cx, y: FIELD.cy };
+      const len = dist(ball, to) || 1;
+      Object.assign(taker, clampToPitch(
+        ball.x + ((to.x - ball.x) / len) * (CONTACT + 1),
+        ball.y + ((to.y - ball.y) / len) * (CONTACT + 1),
+        R,
+      ));
+    }
     // Everybody else makes room.
     for (const p of players) {
       if (p === taker) continue;
@@ -186,12 +222,16 @@
       });
       if (spot) { p.x = spot.x; p.y = spot.y; }
     }
-    taker.heading = Math.atan2(ball.y - taker.y, ball.x - taker.x);
+    match.zone = { x: ball.x, y: ball.y, team };
+    // A thrower looks square off the line; anybody else looks at the ball.
+    taker.heading = sideLine
+      ? (taker.y < FIELD.cy ? Math.PI / 2 : -Math.PI / 2)
+      : Math.atan2(ball.y - taker.y, ball.x - taker.x);
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS },
+    constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, BACK_OFF },
     match, other, holder, spotOf, onPitch, clampToPitch,
-    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, clearPlans, kickoff, ballIsOut, restart,
+    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, straightThrow, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

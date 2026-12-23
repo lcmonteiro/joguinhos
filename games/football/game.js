@@ -144,6 +144,18 @@
     ctx.strokeRect(x, y, GOAL_DEPTH, GOAL_HALF * 2);
   }
 
+  /** How far the outline of the keeper's rounded square is from his centre, towards `angle`. */
+  function keeperEdge(angle) {
+    const r = PLAYER_R;
+    const c = theme.keeperCorner;
+    const a = Math.abs(Math.cos(angle));
+    const b = Math.abs(Math.sin(angle));
+    const side = r / Math.max(a, b);
+    if (side * Math.min(a, b) <= r - c) return side; // a flat side
+    const m = (a + b) * (r - c);                      // a rounded corner
+    return m + Math.sqrt(m * m - 2 * (r - c) ** 2 + c * c);
+  }
+
   /**
    * A player: a circle (a rounded square for the keeper) with an arrow on the rim
    * showing where he is heading: the way of his planned move, else headingOf(p).
@@ -159,7 +171,8 @@
     ctx.fill();
     ctx.stroke();
 
-    // A small marker on the rim points the way he is heading.
+    // A small marker on the rim points the way he is heading; on the keeper it sits
+    // outside the square, corners included.
     const angle = hooks.aim(p) ?? headingOf(p);
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -167,9 +180,10 @@
     ctx.globalAlpha = theme.arrowOpacity;
     ctx.fillStyle = colors.line;
     ctx.beginPath();
-    ctx.moveTo(r + 5, 0);
-    ctx.lineTo(r - 1, -5);
-    ctx.lineTo(r - 1, 5);
+    const rim = p.keeper ? keeperEdge(angle) + 1.5 : r - 1;
+    ctx.moveTo(rim + 6, 0);
+    ctx.lineTo(rim, -5);
+    ctx.lineTo(rim, 5);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
