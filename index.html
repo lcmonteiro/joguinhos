@@ -9,11 +9,12 @@
 </head>
 <body class="launcher">
   <header>
-    <button class="theme-toggle" type="button" data-theme-toggle></button>
     <h1>Joguinhos</h1>
-    <p>Small games made with JavaScript and HTML.</p>
+    <button class="theme-toggle" type="button" data-theme-toggle></button>
+    <p>Small games, played right in your browser.</p>
   </header>
   <main id="game-list" class="game-list"></main>
+  <footer>Made with plain JavaScript and HTML.</footer>
   <script src="games/games.js"></script>
   <script>
     const list = document.getElementById('game-list');
@@ -21,9 +22,12 @@
       const card = document.createElement('a');
       card.className = 'game-card';
       card.href = `games/${game.id}/index.html`;
-      card.innerHTML = `<span class="game-emoji">${game.emoji}</span>
-        <h2>${game.title}</h2>
-        <p>${game.description}</p>`;
+      card.innerHTML = `<span class="game-art" aria-hidden="true">${game.art || game.emoji}</span>
+        <span class="game-info">
+          <h2>${game.title}</h2>
+          <p>${game.description}</p>
+          <span class="game-play">Play</span>
+        </span>`;
       list.appendChild(card);
     }
   </script>

@@ -37,7 +37,7 @@ games/
 
 1. Copy `games/_template/` to `games/<your-game-id>/`.
 2. Change the title in its `index.html` and write the game in `game.js`. Engine helpers are on `window.Engine`.
-3. Add an entry for it in `games/games.js`.
+3. Add an entry for it in `games/games.js`. An `art` field with an inline SVG gives its card a picture; without it the card shows the emoji.
 4. Give it colours for light and dark mode (see below). The template already does.
 
 ## Light and dark mode
