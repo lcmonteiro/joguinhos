@@ -7,7 +7,7 @@
   const { dist, clamp, lerp, smoothstep, angleDiff, firstHit, freeSpot, nearest } = window.Physics;
   const { FIELD, GOAL_HALF, BALL_R: B, scene, headingOf } = S;
   const { players, ball } = scene;
-  const { GAP, CONTACT } = F.constants;
+  const { GAP, CONTACT, MAX_KICK } = F.constants;
 
   const TURN_SECONDS = 1.4;      // how long the moves take to play out
   const TICK = 1 / 120;          // fixed simulation step, so every screen plays a turn the same way
@@ -18,6 +18,12 @@
   // full speed and slows to a stop: its speed is the parabola 1.5 * (1 - u * u),
   // so it peaks as high as a player's run of the same length, but at the start.
   const kicked = (u) => (3 * u - u * u * u) / 2;
+
+  /** Whether a kick to `to` is a shot: aimed on or past the goal line of the other team, between the posts. */
+  function isShot(passer, to) {
+    if (!passer || Math.abs(to.y - FIELD.cy) > GOAL_HALF) return false;
+    return S.TEAMS[passer.team].dir > 0 ? to.x >= FIELD.right - B : to.x <= FIELD.left + B;
+  }
 
   /** Turns the current plans into a turn ready to be played, and clears them. */
   function create() {
@@ -36,7 +42,11 @@
       pulled: new Map(),       // how much of that the ball has pulled him (magnet.js)
       attracted: new Set(),    // the players the ball is drawing right now
       moves: [...plans].map(([p, plan]) => ({ p, sx: p.x, sy: p.y, tx: plan.x, ty: plan.y })),
-      ball: ballPlan && { passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false },
+      ball: ballPlan && {
+        passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false,
+        // A throw-in is never a shot.
+        shot: !F.match.throwIn && isShot(owner, ballPlan),
+      },
     };
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
@@ -71,7 +81,10 @@
 
     const b = run.ball;
     if (b && !b.stopped) {
-      const k = kicked(Math.min(1, run.t / TURN_SECONDS));
+      // A shot is hit as hard as the longest kick, however near the goal is, so it
+      // gets there before the turn is over.
+      let k = kicked(Math.min(1, run.t / TURN_SECONDS));
+      if (b.shot) k = Math.min(1, (k * MAX_KICK) / Math.max(1, Math.hypot(b.tx - b.sx, b.ty - b.sy)));
       const x = lerp(b.sx, b.tx, k);
       const y = lerp(b.sy, b.ty, k);
       // The ball stops when it meets a player, other than the one who played it,
