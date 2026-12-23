@@ -100,7 +100,7 @@
 
   /** Starts the turn: the computer plans its moves, then everything starts playing out. */
   function begin() {
-    if (match.phase !== 'plan') return false;
+    if (match.phase !== 'plan' || F.needsPass()) return false;
     if (!match.online) F.bot.plan();
     startRun();
     return true;
@@ -119,7 +119,7 @@
   }
 
   function go() {
-    if (match.phase !== 'plan' || match.locked) return false;
+    if (match.phase !== 'plan' || match.locked || F.needsPass()) return false;
     // Online both players plan, press Go, and the turn starts when both have.
     if (match.online) { sync.ready(); return true; }
     if (!begin()) return false;

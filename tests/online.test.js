@@ -27,6 +27,7 @@ describe('online match', { timeout: 600000 }, () => {
     const { host, guest } = await match();
     await guest.click('.go');
     await host.waitForSelector('.team.away .name:text-is("Ready ✓")');
+    await h.passKickOff(host);
     await host.click('.go');
     await turn(host, 2);
     await turn(guest, 2);
@@ -53,6 +54,7 @@ describe('online match', { timeout: 600000 }, () => {
     await h.closeDialogs(host);
     await h.closeDialogs(guest);
     await guest.click('.go');
+    await h.passKickOff(host);
     await host.click('.go');
     await turn(host, 2);
     await turn(guest, 2);

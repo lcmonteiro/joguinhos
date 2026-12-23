@@ -120,6 +120,20 @@ async function befriend(a, idA, b, idB) {
   await b.waitForSelector(`${FRIENDS} li.online`);
 }
 
+/** The side kicking off has to plan its pass before Go: drags the ball to a team-mate. */
+async function passKickOff(page) {
+  const [from, to] = await page.evaluate(() => {
+    const { scene, toClient } = window.FootballScene;
+    const { me } = window.Football.match;
+    const mate = scene.players.find((p) => p.team === me && p.number === 4);
+    return [toClient(scene.ball.x, scene.ball.y), toClient(mate.x, mate.y)];
+  });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+}
+
 const online = (page, state) => page.waitForFunction((s) => window.FootballOnline?.state === s, state);
 
 /** `a` asks `b`, already a friend and on the game page, to play. Both end up in the match. */
@@ -131,4 +145,4 @@ async function playWithFriend(a, b) {
   await online(b, 'connected');
 }
 
-module.exports = { start, FRIENDS, stored, closeDialogs, openFriends, setNick, typeFriendCode, befriend, online, playWithFriend };
+module.exports = { start, FRIENDS, stored, closeDialogs, openFriends, setNick, typeFriendCode, befriend, online, playWithFriend, passKickOff };

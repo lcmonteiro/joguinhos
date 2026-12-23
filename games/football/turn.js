@@ -49,9 +49,11 @@
       },
     };
     // A player on the ball takes it with him, unless a pass or shot was planned.
-    if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
+    // Nobody dribbles straight from a kick-off.
+    if (owner && !ballPlan && owner !== F.match.kickoff) run.dribble = F.dribble.start(run, owner);
     F.clearPlans();
     F.match.throwIn = null;
+    F.match.kickoff = null;
     return run;
   }
 

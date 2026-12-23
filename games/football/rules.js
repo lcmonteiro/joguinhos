@@ -28,6 +28,7 @@
     ballPlan: null,              // { x, y } or null: a pass or shot
     selected: null,              // a player, 'ball' or null
     throwIn: null,               // the player about to take a throw-in, ball on his head
+    kickoff: null,               // the player about to kick off: he has to pass, not dribble
     zone: null,                  // { x, y, team }: for a restart turn, only `team` may come near
     run: null,                   // the turn being played out (see turn.js)
     // The team you control: blue ('home') alone or as the host of an online match,
@@ -144,7 +145,9 @@
   }
 
   function setBallPlan(x, y) {
-    match.ballPlan = limitBall(x, y);
+    const plan = limitBall(x, y);
+    // A kick-off has to leave the kicker: a tap that keeps the ball with him is no pass.
+    match.ballPlan = plan && match.kickoff && dist(match.kickoff, plan) <= POSSESS ? null : plan;
     return match.ballPlan;
   }
 
@@ -155,6 +158,9 @@
 
   // --- Kick-off -------------------------------------------------------------
 
+  /** Whether you are kicking off and still have to plan the pass. */
+  const needsPass = () => match.kickoff?.team === match.me && !match.ballPlan;
+
   function kickoff(team) {
     players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; delete p.heading; });
     match.throwIn = null;
@@ -162,10 +168,13 @@
     ball.z = 0;
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
-    // The team kicking off starts with a forward next to the ball.
+    // The team kicking off starts with a forward just across the centre spot,
+    // facing its own half with the ball in front of him.
     const forward = players.filter((p) => p.team === team && !p.keeper)[3];
-    forward.x = FIELD.cx + (team === 'home' ? -1 : 1) * (CONTACT + 1);
+    forward.x = FIELD.cx + (team === 'home' ? 1 : -1) * (CONTACT + 1);
     forward.y = FIELD.cy;
+    forward.heading = Math.atan2(ball.y - forward.y, ball.x - forward.x);
+    match.kickoff = forward;
   }
 
   // --- Restart after the ball goes out --------------------------------------
@@ -179,6 +188,7 @@
   function restart(team) {
     ball.z = 0;
     match.throwIn = null;
+    match.kickoff = null;
     match.zone = null;           // everybody has to be able to step away first
     const sideLine = (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B)
       && ball.x >= FIELD.left - B && ball.x <= FIELD.right + B;
@@ -232,6 +242,6 @@
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, BACK_OFF },
     match, other, holder, spotOf, onPitch, clampToPitch,
-    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, straightThrow, clearPlans, kickoff, ballIsOut, restart,
+    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, straightThrow, clearPlans, needsPass, kickoff, ballIsOut, restart,
   };
 })();

@@ -32,6 +32,12 @@
           .filter((r) => { const end = firstStop(r.x, r.y); return end && dist(end, r) < CONTACT + 8; })
           .sort((a, b) => a.x - b.x)[0];
         if (open) setBallPlan(open.x, open.y);
+      } else if (owner === F.match.kickoff) {
+        // Kick off with a pass to a team-mate it can reach, else back towards its own goal.
+        const open = field.filter((r) => r !== owner)
+          .filter((r) => { const end = firstStop(r.x, r.y); return end && dist(end, r) < CONTACT + 8; });
+        const to = open[Math.floor(Math.random() * open.length)] || { x: owner.x + 150, y: owner.y };
+        setBallPlan(to.x, to.y);
       } else if (owner === keeper) {
         // Clear it up the pitch.
         setBallPlan(keeper.x - MAX_KICK, clamp(ball.y + (Math.random() - 0.5) * 200, FIELD.top + 60, FIELD.bottom - 60));
