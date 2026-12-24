@@ -50,5 +50,4 @@
   }
 
   F.magnet = { pull };
-  F.constants.PULL_RANGE = PULL_RANGE;
 })();

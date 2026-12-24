@@ -65,5 +65,5 @@
   }
 
   F.bots = { add, variant, names: () => [...bots.keys()] };
-  F.bot = { plan, name: new URLSearchParams(location.search).get('bot') || DEFAULT };
+  F.bot = { plan, team: CPU, name: new URLSearchParams(location.search).get('bot') || DEFAULT };
 })();

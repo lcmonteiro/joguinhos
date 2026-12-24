@@ -12,9 +12,7 @@
   // A dropped link does not end the match. Both phones keep it and try for a
   // minute to connect again: the guest calls the host's code back, the host waits
   // for it. Each side also pings the other, to notice a link that died silently.
-  const PEER_SCRIPT = '../../shared/vendor/peerjs.min.js';
   const PREFIX = 'joguinhos-football-';
-  const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alike characters
   const CODE_LENGTH = 5;
   const NO_MATCH = 'Could not connect to your friend.';
   const NO_SERVICE = 'Could not reach the matchmaking service. Check your connection and try again.';
@@ -42,6 +40,8 @@
   // The match, shown in the same menu as the friends (shared/friends.js).
 
   const friends = window.Friends;
+  const { loadPeer } = friends;
+  const randomCode = () => friends.randomCode(CODE_LENGTH);
   const panel = document.createElement('section');
   panel.className = 'online-panel';
   panel.innerHTML = `
@@ -79,24 +79,6 @@
   show();
 
   // --- Connection -----------------------------------------------------------
-
-  function loadPeer() {
-    if (window.Peer) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = PEER_SCRIPT;
-      s.onload = resolve;
-      s.onerror = () => reject(new Error('Could not load the connection library.'));
-      document.head.appendChild(s);
-    });
-  }
-
-  function randomCode() {
-    let c = '';
-    const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
-    for (const b of bytes) c += ALPHABET[b % ALPHABET.length];
-    return c;
-  }
 
   /** Closes the connection and goes back to playing the computer. */
   function teardown(message) {

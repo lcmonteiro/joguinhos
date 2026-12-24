@@ -7,7 +7,7 @@
   const { MAX_MOVE, CONTACT } = F.constants;
   const { limitPlayer, limitBall } = F;
 
-  const CPU = 'away';
+  const CPU = F.bot.team;
   const GOAL = { x: FIELD.right, y: FIELD.cy }; // the goal red defends
   // Only the presser comes nearer the ball than this: any closer and the ball
   // draws a player to it (magnet.js).
