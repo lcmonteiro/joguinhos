@@ -72,7 +72,20 @@
   // When the teams change ends the board is drawn, and touched, half a turn
   // round. Nothing moves in pitch space, so the match itself carries on the same.
   let turned = false;
-  const setTurned = (on) => { turned = on; };
+  const setTurned = (on) => {
+    if (on === turned) return;
+    turned = on;
+    swing();
+  };
+  /** The board is seen to swing round: it is already drawn the new way, so it starts half a turn back. */
+  function swing() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    canvas.animate?.([
+      { transform: 'rotate(-180deg) scale(1)' },
+      { transform: 'rotate(-90deg) scale(0.6)' }, // small enough to stay on the screen
+      { transform: 'rotate(0deg) scale(1)' },
+    ], { duration: window.FootballConfig.time.TURN_ROUND, easing: 'ease-in-out' });
+  }
   const isTurned = () => turned;
   /** A point of the pitch seen from the other end (when the board is turned). */
   const seen = (x, y) => (turned ? { x: WIDTH - x, y: HEIGHT - y } : { x, y });

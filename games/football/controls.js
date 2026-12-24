@@ -26,6 +26,26 @@
       <span class="badge" hidden>0</span>
     </button>`;
   container.appendChild(bar);
+  // A big sign over the middle of the pitch: the teams change ends, or somebody won.
+  const sign = document.createElement('div');
+  sign.className = 'board-sign';
+  sign.setAttribute('role', 'status');
+  sign.hidden = true;
+  sign.innerHTML = '<span class="icon" aria-hidden="true"></span><strong></strong><span class="detail"></span>';
+  container.appendChild(sign);
+  const placeSign = () => { sign.style.top = `${S.canvas.offsetTop + S.canvas.offsetHeight / 2}px`; };
+  window.addEventListener('resize', placeSign);
+
+  /** Puts up the sign ({ kind, icon, title, detail }), or takes it down (null). */
+  function showSign(what) {
+    sign.hidden = !what;
+    if (!what) return;
+    sign.dataset.kind = what.kind;
+    sign.querySelector('.icon').textContent = what.icon;
+    sign.querySelector('strong').textContent = what.title;
+    sign.querySelector('.detail').textContent = what.detail;
+    placeSign();
+  }
   const goButton = bar.querySelector('.go');
   goButton.addEventListener('click', () => F.flow.go());
   // Enter also plays the turn (unless a button has the focus and Enter would press that).
@@ -71,6 +91,13 @@
     goButton.classList.toggle('waiting', planning && (locked || needsPass));
     // The board is only turned at the kick-off, so until then the change is still to come.
     const changing = phase === 'goal' && F.endsChanged() && !S.isTurned();
+    const winner = over ? F.winner() : null;
+    showSign(winner ? {
+      kind: winner,
+      icon: '🏆',
+      title: winner === me ? 'You win!' : online ? `${friendName || 'Your friend'} wins` : 'CPU wins',
+      detail: `${winner === 'home' ? 'Blue' : 'Red'} team · ${score[winner]} – ${score[F.other(winner)]}`,
+    } : changing ? { kind: 'change', icon: '🔄', title: 'Change ends!', detail: 'The teams swap sides' } : null);
     const label = over ? (offline ? 'Rejoining…' : 'Play again')
       : phase === 'run' ? 'Playing' : phase === 'goal' ? (changing ? 'Change ends!' : 'Goal!') : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
     goButton.querySelector('.label').textContent = label;

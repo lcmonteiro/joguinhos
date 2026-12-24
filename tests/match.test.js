@@ -31,6 +31,7 @@ const look = (page) => page.evaluate(() => ({
   turned: window.FootballScene.isTurned(),
   go: document.querySelector('.go .label').textContent,
   middle: document.querySelector('.scoreboard .turn').textContent,
+  sign: document.querySelector('.board-sign').hidden ? null : document.querySelector('.board-sign strong').textContent,
 }));
 
 const phase = (page, wanted) => page.waitForFunction((p) => window.Football.match.phase === p, wanted);
@@ -43,6 +44,7 @@ test('ends change at 3 goals and the match ends at 6', async () => {
     const at = await look(page);
     assert.strictEqual(at.score.home, n);
     assert.strictEqual(at.go, n === 3 ? 'Change ends!' : 'Goal!');
+    assert.strictEqual(at.sign, n === 3 ? 'Change ends!' : null);
     await phase(page, 'plan');
     assert.strictEqual((await look(page)).turned, n >= 3);
   }
@@ -57,9 +59,9 @@ test('ends change at 3 goals and the match ends at 6', async () => {
 
   await scoreFor(page, 'home');
   await page.waitForTimeout(1200); // longer than the pause after a goal: nothing restarts
-  assert.deepStrictEqual(await look(page), { phase: 'over', score: { home: 6, away: 0 }, turned: true, go: 'Play again', middle: 'You win!' });
+  assert.deepStrictEqual(await look(page), { phase: 'over', score: { home: 6, away: 0 }, turned: true, go: 'Play again', middle: 'You win!', sign: 'You win!' });
   await page.click('.go');
-  assert.deepStrictEqual(await look(page), { phase: 'plan', score: { home: 0, away: 0 }, turned: false, go: 'Pass first', middle: 'Turn 1' });
+  assert.deepStrictEqual(await look(page), { phase: 'plan', score: { home: 0, away: 0 }, turned: false, go: 'Pass first', middle: 'Turn 1', sign: null });
 });
 
 test('online both phones change ends and either can ask to play again', async () => {
@@ -85,6 +87,7 @@ test('online both phones change ends and either can ask to play again', async ()
   await phase(b, 'over');
   assert.strictEqual((await look(a)).middle, 'You lose');
   assert.strictEqual((await look(b)).middle, 'You win!');
+  assert.deepStrictEqual([(await look(a)).sign, (await look(b)).sign], ['Rui wins', 'You win!']);
 
   await b.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await b.click('.go');

@@ -14,7 +14,7 @@
   const S = window.FootballScene;
   const match = F.match;
   const { turn: Turn, controls, sync } = F;
-  const { GOAL_PAUSE, OUT_PAUSE } = window.FootballConfig.time;
+  const { GOAL_PAUSE, CHANGE_PAUSE, OUT_PAUSE } = window.FootballConfig.time;
 
   let pauseTimer;                // the restart waiting for that pause to end
 
@@ -67,7 +67,8 @@
     controls.showScorer(team);
     sync.sendState(team);
     if (won) return;             // the match ends here, until somebody asks to play again
-    resumeAfter(GOAL_PAUSE, () => {
+    // Longer when the teams are about to change ends (the board has not turned yet).
+    resumeAfter(F.endsChanged() && !S.isTurned() ? CHANGE_PAUSE : GOAL_PAUSE, () => {
       F.kickoff(F.other(team));
       controls.showScorer(null);
     });

@@ -37,6 +37,37 @@
   .game-page .board-controls { width: min(100cqw, max(24rem, (100cqh - 3.75rem) * 0.65)); }
 }
 
+.game-page #game { position: relative; }
+.board-sign {
+  position: absolute;
+  left: 50%;
+  translate: -50% -50%;
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(85%, 20rem);
+  padding: 1.1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  border: 3px solid #fff;
+  border-radius: 1.25rem;
+  background: #14141f;
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: board-sign-in 0.35s 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.board-sign[hidden] { display: none; }
+.board-sign[data-kind="home"] { background: var(--home-line); }
+.board-sign[data-kind="away"] { background: var(--away-line); }
+.board-sign .icon { font-size: 2.75rem; line-height: 1.1; }
+.board-sign strong { font-size: 2rem; font-weight: 900; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
+.board-sign .detail { font-size: 1rem; font-weight: 700; }
+@keyframes board-sign-in { from { opacity: 0; scale: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .board-sign { animation: none; } }
+
 .board-controls {
   display: flex;
   flex-direction: row;
