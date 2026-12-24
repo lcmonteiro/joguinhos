@@ -58,8 +58,7 @@
   color: #fff;
   text-align: center;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  /* A soft ring round the sign lifts it off the pitch. */
-  box-shadow: 0 0 0 8px rgba(20, 20, 31, 0.12), 0 16px 44px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
   pointer-events: none;
   animation: board-sign-in 0.45s 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
