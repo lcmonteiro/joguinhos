@@ -20,7 +20,7 @@ npx playwright install chromium   # once
 npm test
 ```
 
-The tests in `tests/` cover friends and online play: several headless browsers connect to each other over real WebRTC, through a PeerJS broker started by the tests. GitHub runs them on every pull request (`.github/workflows/test.yml`). They do not use PeerJS's public broker or two real phones.
+The tests in `tests/` cover friends, online play, energy, the kick-off and the computer's positioning. Several headless browsers connect to each other over real WebRTC, through a PeerJS broker started by the tests. GitHub runs them on every pull request (`.github/workflows/test.yml`). They do not use PeerJS's public broker or two real phones.
 
 ## Structure
 
@@ -36,7 +36,7 @@ shared/
   friends.js          Nickname, friends and requests to play (friends.css styles it)
   physics/            Simple physics for round things: paths that stop at obstacles, pushing apart
   style.css           Shared styles for the launcher and game pages
-tests/                Tests of friends and online play
+tests/                Browser tests (see above)
 games/
   games.js            Registry of games shown on the launcher
   _template/          Copy this to start a new game

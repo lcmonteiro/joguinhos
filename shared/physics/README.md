@@ -48,4 +48,4 @@ if (!Physics.firstHit(player, x, player.y, others, 1)) player.x = x;
 ```
 
 The football game uses it for planning moves and for playing them out
-(`games/football/play.js`).
+(`rules.js`, `turn.js` and `jostle.js` in `games/football/`).
