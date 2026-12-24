@@ -78,5 +78,4 @@
   }
 
   F.dribble = { start, move };
-  F.constants.TOUCH_REACH = TOUCH_REACH;
 })();

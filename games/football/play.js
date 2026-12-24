@@ -25,27 +25,28 @@
     controls.update();
   }
 
-  function finishTurn() {
-    S.scene.ball.z = 0;
-    Turn.nudgeBall(match.run);
+  /** Opens the planning of the next turn, with whoever has the ball facing it. */
+  function nextTurn() {
     Turn.faceBall();
-    match.run = null;
     match.turn += 1;
     match.phase = 'plan';
     controls.update();
     sync.sendState();
   }
 
+  function finishTurn() {
+    S.scene.ball.z = 0;
+    Turn.nudgeBall(match.run);
+    match.run = null;
+    nextTurn();
+  }
+
   /** After `pause` ms, `place` puts everybody back and the next turn starts. reset() cancels it. */
   function resumeAfter(pause, place) {
     pauseTimer = setTimeout(() => {
       place();
-      Turn.faceBall();
-      match.phase = 'plan';
-      match.turn += 1;
-      controls.update();
+      nextTurn();
       S.drawScene();
-      sync.sendState();
     }, pause);
   }
 

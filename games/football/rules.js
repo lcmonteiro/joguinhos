@@ -14,6 +14,9 @@
   const { HOLD_FRONT, HOLD_BACK, LOOSE_EXTRA } = window.FootballConfig.ball;
   const { GAP } = window.FootballConfig.contact;
   const { BACK_OFF, THROW_AHEAD, MIN_PASS } = window.FootballConfig.restart;
+  const { TOUCH_REACH } = window.FootballConfig.ball;
+  const { PULL_RANGE } = window.FootballConfig.pull;
+  const { TURN_SECONDS } = window.FootballConfig.time;
   const { BOX, BAR } = window.FootballConfig.board;
   const { REACH_Z } = window.FootballConfig.air;
   // A player sees, runs, passes and shoots best forwards. So his reach is not a circle
@@ -117,8 +120,8 @@
       if (d < BACK_OFF && d < dist(p, zone)) return false;
     }
     if (p.keeper) {
-      const inX = p.team === 'home' ? x <= FIELD.left + BOX - R : x >= FIELD.right - BOX + R;
-      if (!inX || Math.abs(y - FIELD.cy) > BOX - R) return false;
+      const fromLine = (x - ownLine(p.team)) * S.TEAMS[p.team].dir;
+      if (fromLine > BOX - R || Math.abs(y - FIELD.cy) > BOX - R) return false;
     }
     return true;
   }
@@ -264,7 +267,8 @@
     match.zone = null;           // everybody has to be able to step away first
     const sideLine = (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B)
       && ball.x >= FIELD.left - B && ball.x <= FIELD.right + B;
-    const ownEnd = team === 'home' ? ball.x < FIELD.left - B : ball.x > FIELD.right + B;
+    const { dir } = S.TEAMS[team];
+    const ownEnd = (ball.x - ownLine(team)) * dir < -B;
     const mine = players.filter((p) => p.team === team);
     let taker;
     if (sideLine) {
@@ -276,7 +280,7 @@
       match.throwIn = taker;
     } else if (ownEnd) {
       taker = mine.find((p) => p.keeper);
-      ball.x = team === 'home' ? FIELD.left + 50 : FIELD.right - 50;
+      ball.x = ownLine(team) + dir * 50;
       ball.y = FIELD.cy;
     } else {
       Object.assign(ball, clampToPitch(ball.x, ball.y, B));
@@ -312,7 +316,11 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
+    // Values the other files and the tests read; all of them are listed here.
+    constants: {
+      MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF,
+      TOUCH_REACH, PULL_RANGE, REACH_Z, BAR, TURN_SECONDS,
+    },
     match, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
