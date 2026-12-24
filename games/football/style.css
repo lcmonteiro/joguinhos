@@ -39,34 +39,73 @@
 
 .game-page #game { position: relative; }
 .board-sign {
+  --tint: #2b2b45;
+  --accent: #fff;
   position: absolute;
   left: 50%;
   translate: -50% -50%;
   z-index: 1;
   box-sizing: border-box;
   width: min(85%, 20rem);
-  padding: 1.1rem 1rem;
+  padding: 1.25rem 1rem 1.1rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
-  border: 3px solid #fff;
-  border-radius: 1.25rem;
-  background: #14141f;
+  gap: 0.4rem;
+  border: 3px solid var(--accent);
+  border-radius: 1.5rem;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tint), #fff 14%), var(--tint) 45%, color-mix(in srgb, var(--tint), #000 30%));
   color: #fff;
   text-align: center;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  /* A soft ring round the sign lifts it off the pitch. */
+  box-shadow: 0 0 0 8px rgba(20, 20, 31, 0.12), 0 16px 44px rgba(0, 0, 0, 0.4);
   pointer-events: none;
-  animation: board-sign-in 0.35s 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation: board-sign-in 0.45s 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
 .board-sign[hidden] { display: none; }
-.board-sign[data-kind="home"] { background: var(--home-line); }
-.board-sign[data-kind="away"] { background: var(--away-line); }
-.board-sign .icon { font-size: 2.75rem; line-height: 1.1; }
-.board-sign strong { font-size: 2rem; font-weight: 900; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
-.board-sign .detail { font-size: 1rem; font-weight: 700; }
+.board-sign[data-kind="home"] { --tint: var(--home-line); --accent: #ffd34d; }
+.board-sign[data-kind="away"] { --tint: var(--away-line); --accent: #ffd34d; }
+.board-sign .icon {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.board-sign[data-kind="change"] .icon svg { animation: board-sign-turn 1.1s 0.6s ease-in-out both; }
+.board-sign:not([data-kind="change"]) .icon { animation: board-sign-hop 1s 0.8s ease-in-out 3; }
+.board-sign strong { font-size: 2rem; font-weight: 900; line-height: 1.1; letter-spacing: 0.01em; text-transform: uppercase; overflow-wrap: anywhere; }
+.board-sign .score { font-size: 2.75rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.board-sign .score:empty { display: none; }
+.board-sign .detail { padding: 0.2rem 0.8rem; border-radius: 999px; background: rgba(0, 0, 0, 0.22); font-size: 0.9rem; font-weight: 700; }
+.board-sign .confetti { display: none; position: absolute; inset: -4rem -1rem; overflow: hidden; }
+.board-sign.party .confetti { display: block; }
+.board-sign .confetti i {
+  position: absolute;
+  top: 0;
+  width: 0.45rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: #ffd34d;
+  opacity: 0;
+  animation: board-sign-fall 2.2s linear 3;
+}
+.board-sign .confetti i:nth-child(3n) { background: #fff; }
+.board-sign .confetti i:nth-child(3n + 1) { background: #4ade80; }
 @keyframes board-sign-in { from { opacity: 0; scale: 0.6; } }
-@media (prefers-reduced-motion: reduce) { .board-sign { animation: none; } }
+@keyframes board-sign-turn { to { rotate: 360deg; } }
+@keyframes board-sign-hop { 50% { translate: 0 -0.5rem; } }
+@keyframes board-sign-fall {
+  from { opacity: 1; translate: 0 0; rotate: 0deg; }
+  to { opacity: 0.2; translate: 0 22rem; rotate: 540deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-sign, .board-sign * { animation: none !important; }
+}
 
 .board-controls {
   display: flex;

@@ -31,17 +31,31 @@
   sign.className = 'board-sign';
   sign.setAttribute('role', 'status');
   sign.hidden = true;
-  sign.innerHTML = '<span class="icon" aria-hidden="true"></span><strong></strong><span class="detail"></span>';
+  sign.innerHTML = `
+    <span class="confetti" aria-hidden="true">${'<i></i>'.repeat(18)}</span>
+    <span class="icon" aria-hidden="true"></span>
+    <strong></strong>
+    <b class="score"></b>
+    <span class="detail"></span>`;
+  // Each piece of confetti falls from its own place, at its own moment.
+  sign.querySelectorAll('.confetti i').forEach((piece, i) => {
+    piece.style.left = `${(i * 37) % 97}%`;
+    piece.style.animationDelay = `${0.4 + ((i * 7) % 18) / 10}s`;
+  });
+  const SWAP = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5"/></svg>';
   container.appendChild(sign);
   const placeSign = () => { sign.style.top = `${S.canvas.offsetTop + S.canvas.offsetHeight / 2}px`; };
   window.addEventListener('resize', placeSign);
 
-  /** Puts up the sign ({ kind, icon, title, detail }), or takes it down (null). */
+  /** Puts up the sign ({ kind, title, score, detail, party }), or takes it down (null). */
   function showSign(what) {
     sign.hidden = !what;
     if (!what) return;
+    // Only on a new sign, so that the icon's movement is not started again.
+    if (sign.dataset.kind !== what.kind) sign.querySelector('.icon').innerHTML = what.kind === 'change' ? SWAP : '🏆';
     sign.dataset.kind = what.kind;
-    sign.querySelector('.icon').textContent = what.icon;
+    sign.classList.toggle('party', Boolean(what.party));
+    sign.querySelector('.score').textContent = what.score || '';
     sign.querySelector('strong').textContent = what.title;
     sign.querySelector('.detail').textContent = what.detail;
     placeSign();
@@ -94,10 +108,11 @@
     const winner = over ? F.winner() : null;
     showSign(winner ? {
       kind: winner,
-      icon: '🏆',
+      party: winner === me,      // confetti for your own win only
       title: winner === me ? 'You win!' : online ? `${friendName || 'Your friend'} wins` : 'CPU wins',
-      detail: `${winner === 'home' ? 'Blue' : 'Red'} team · ${score[winner]} – ${score[F.other(winner)]}`,
-    } : changing ? { kind: 'change', icon: '🔄', title: 'Change ends!', detail: 'The teams swap sides' } : null);
+      score: `${score[winner]} – ${score[F.other(winner)]}`,
+      detail: `${winner === 'home' ? 'Blue' : 'Red'} team`,
+    } : changing ? { kind: 'change', title: 'Change ends!', detail: 'The teams swap sides' } : null);
     const label = over ? (offline ? 'Rejoining…' : 'Play again')
       : phase === 'run' ? 'Playing' : phase === 'goal' ? (changing ? 'Change ends!' : 'Goal!') : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
     goButton.querySelector('.label').textContent = label;
