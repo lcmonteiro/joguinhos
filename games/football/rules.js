@@ -13,14 +13,14 @@
   // but an oval with him at one of its two focus points, the long side the way he faces.
   // Distances are given for straight ahead; to the side he reaches 0.65 of them, behind 0.48.
   const OVAL = 0.35;             // how long the oval is: 0 would be a circle
-  // Energy, from 0 to 1, shortens how far a player can run: at 0.5 half as far, at 0
-  // not at all. A run over NEUTRAL tires him, a shorter one rests him.
+  // --- Energy settings ------------------------------------------------------
+  // Each player has energy, from 0 to 1. It shortens how far he can run (at 0.5 half as
+  // far, at 0 not at all) and, less, how far he can send the ball.
   const NEUTRAL = 0.5;           // the run that neither tires nor rests, as a part of MAX_MOVE (between 0 and 1)
   const TIRE = 0.2;              // energy lost by running MAX_MOVE
   const REST = 0.2;              // energy won by standing still
-  // It also shortens how far he can send the ball, but less: in a straight line from all
-  // of MAX_KICK when fresh down to KICK_EMPTY of it with no energy (80% at half).
-  const KICK_EMPTY = 0.6;
+  const KICK_EMPTY = 0.6;        // part of MAX_KICK with no energy, a straight line up to all of it (80% at half)
+  // --------------------------------------------------------------------------
   const GAP = 1;                 // space kept between two players that meet
   const CONTACT = R + B;         // distance at which the ball touches a player
   const POSSESS = CONTACT + 7;   // further than this from a dribbler's feet the ball is loose
