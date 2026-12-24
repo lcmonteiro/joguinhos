@@ -6,11 +6,8 @@
   const { players } = window.FootballScene.scene;
   const { dist } = window.Physics;
   const { GAP } = F.constants;
+  const { SOFT, SOFT_RATE, SIDEWAYS, GIVE } = window.FootballConfig.contact;
 
-  const SOFT = 8;                // the pressure starts this far before they touch
-  const SOFT_RATE = 6;           // how quickly the soft pressure moves them apart
-  const SIDEWAYS = 0.6;          // how much they slip past rather than shove straight on
-  const GIVE = 0.75;             // share of the push taken by a player who isn't running
 
   /**
    * Moves p by (dx, dy), as far as the pitch (and a keeper's box) allows, and

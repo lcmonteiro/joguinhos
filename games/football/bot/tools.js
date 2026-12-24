@@ -11,7 +11,7 @@
   const GOAL = { x: FIELD.right, y: FIELD.cy }; // the goal red defends
   // Only the presser comes nearer the ball than this: any closer and the ball
   // draws a player to it (magnet.js).
-  const CLEAR = F.constants.PULL_RANGE + 8;
+  const CLEAR = F.constants.PULL_RANGE + window.FootballConfig.cpu.clearExtra;
 
   const foes = () => players.filter((p) => p.team !== CPU);
   /** How far the nearest opponent is from a spot. */

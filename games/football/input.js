@@ -5,7 +5,7 @@
   const { dist } = window.Physics;
   const { FIELD, PLAYER_R: R, BALL_R: B, scene, hooks } = S;
   const { players, ball } = scene;
-  const { MAX_MOVE, MAX_KICK, OVAL } = F.constants;
+  const { MAX_KICK, OVAL } = F.constants;
   const { setPlayerPlan, setBallPlan } = F;
 
   // While planning, a player's arrow points along his planned path. A keeper without
@@ -37,8 +37,8 @@
   }
 
   // Touch areas are a little larger than the drawings, for fingers.
-  const PLAYER_TOUCH = R + 10;
-  const BALL_TOUCH = B + 11;
+  const PLAYER_TOUCH = R + window.FootballConfig.touch.PLAYER_EXTRA;
+  const BALL_TOUCH = B + window.FootballConfig.touch.BALL_EXTRA;
 
   /** The element of yours under a point: the ball (when you have it) or one of your players. */
   function pick(pt) {
@@ -176,14 +176,16 @@
     if (selected) {
       const from = pieceOf(selected);
       const who = selected === 'ball' ? F.holder() : selected;
-      const base = selected === 'ball' ? MAX_KICK : MAX_MOVE;
+      const base = selected !== 'ball' ? F.maxMove(selected) : who ? F.maxKick(who) : MAX_KICK;
       ctx.save();
       ctx.beginPath();
       ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
       ctx.clip();
       ctx.globalAlpha = th.planOpacity * 0.4;
       ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[me].line;
-      if (who) reachOval(ctx, from, S.headingOf(who), base);
+      // No oval for a player with no energy left: he can't go anywhere.
+      ctx.beginPath();
+      if (who) { if (base > 0) reachOval(ctx, from, S.headingOf(who), base); }
       else S.circle(from.x, from.y, base);
       ctx.stroke();
       ctx.restore();

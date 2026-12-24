@@ -9,16 +9,9 @@
   const { WIDTH, HEIGHT, scene } = S;
   const { players, ball } = scene;
   const { CONTACT } = F.constants;
+  const { REACH_Z, HARD_BALL, AGAINST, HARD_CLASH, NEAR_EXTRA, CARRY, RISE, AIR_SPEED, MIN_AIR } = window.FootballConfig.air;
+  const NEAR = CONTACT + NEAR_EXTRA; // how close to the ball two opponents must be to squeeze it up
 
-  const REACH_Z = 14;            // a player can play a ball no higher than this
-  const HARD_BALL = 260;         // closing speed (per second) of ball and player that pops it up
-  const AGAINST = 60;            // ...if the player is coming at it at least this fast
-  const HARD_CLASH = 170;        // closing speed of two opponents that pops it up
-  const NEAR = CONTACT + 12;     // how close to the ball both must be for that
-  const CARRY = 0.55;            // flight across the pitch for each unit of closing speed
-  const RISE = 0.4;              // height of the top of the flight, per unit across
-  const AIR_SPEED = 260;         // how fast it crosses the pitch while in the air
-  const MIN_AIR = 0.35;          // never quicker than this, so the hop can be seen
 
   /** Length of the curve flown: a parabola `across` long on the ground and `height` high. */
   function arcLength(across, height) {

@@ -54,6 +54,7 @@
       t: 'state',
       pos: players.map((p) => [p.x, p.y]),
       ball: [ball.x, ball.y],
+      energy: players.map((p) => p.energy),
       headings: players.map(S.headingOf), // where each one faces decides how far he can go
       throwIn: players.indexOf(match.throwIn), // -1 when there is none
       kicker: players.indexOf(match.kicker),
@@ -91,6 +92,7 @@
     msg.pos.forEach(([x, y], i) => { players[i].x = x; players[i].y = y; });
     ball.x = msg.ball[0]; ball.y = msg.ball[1];
     msg.headings?.forEach((h, i) => { players[i].heading = h; });
+    msg.energy?.forEach((e, i) => { players[i].energy = e; });
     ball.z = 0;
     // Back after a drop on the same turn: what you had planned still stands.
     const keepPlans = msg.resumed && msg.turn === match.turn && match.phase === 'plan';

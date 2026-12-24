@@ -7,22 +7,22 @@
   const { FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R: R, BALL_R: B, scene, ownLine } = S;
   const { players, ball } = scene;
 
-  const MAX_MOVE = 150;          // the furthest a player goes in one turn: straight ahead
-  const MAX_KICK = 300;          // the furthest the ball goes in one turn: straight ahead
+  // The values are in config.js, by category.
+  const { MAX_MOVE, OVAL } = window.FootballConfig.run;
+  const { MAX_KICK } = window.FootballConfig.kick;
+  const { NEUTRAL, TIRE, REST, KICK_EMPTY } = window.FootballConfig.energy;
+  const { HOLD_FRONT, HOLD_BACK, LOOSE_EXTRA } = window.FootballConfig.ball;
+  const { GAP } = window.FootballConfig.contact;
+  const { BACK_OFF, THROW_AHEAD, MIN_PASS } = window.FootballConfig.restart;
+  const { BOX, BAR } = window.FootballConfig.board;
+  const { REACH_Z } = window.FootballConfig.air;
   // A player sees, runs, passes and shoots best forwards. So his reach is not a circle
   // but an oval with him at one of its two focus points, the long side the way he faces.
-  // Distances are given for straight ahead; to the side he reaches 0.65 of them, behind 0.48.
-  const OVAL = 0.35;             // how long the oval is: 0 would be a circle
-  const GAP = 1;                 // space kept between two players that meet
+  // Distances are given for straight ahead; with OVAL at 0.35 he reaches 0.65 of them
+  // to the side and 0.48 behind.
   const CONTACT = R + B;         // distance at which the ball touches a player
-  const POSSESS = CONTACT + 7;   // further than this from a dribbler's feet the ball is loose
-  const HOLD_FRONT = 30;         // a player has a ball this close in front of him...
-  const HOLD_BACK = 22;          // ...or this close behind him (to his side, about 25)
-  const BOX = 110;               // depth of the penalty area; keepers stay inside
-  const OUT_REACH = B + 6;       // how far past a line a pass or shot can be aimed
-  const BACK_OFF = 60;           // how far opponents stand from a restart
-  const THROW_AHEAD = 100;       // a throw-in with no target goes this far straight in
-  const MIN_PASS = 40;           // a kick-off has to send the ball at least this far
+  const POSSESS = CONTACT + LOOSE_EXTRA; // further than this from a dribbler's feet the ball is loose
+  const OUT_REACH = B + window.FootballConfig.kick.OUT_REACH; // how far past a line a pass or shot can be aimed
 
   const kickoffSpots = players.map((p) => ({ x: p.x, y: p.y }));
   const spotOf = (p) => kickoffSpots[players.indexOf(p)];
@@ -56,7 +56,7 @@
   const holdReach = (p) => ovalReach(p, ball.x, ball.y, HOLD_FRONT, HOLD_BACK);
 
   function holder() {
-    if (ball.z > window.Football.constants.REACH_Z) return null;
+    if (ball.z > REACH_Z) return null;
     let best = null;
     let share = 1;               // how far into his reach the ball is: the deepest wins
     for (const p of players) {
@@ -76,10 +76,27 @@
     const angle = Math.atan2(y - p.y, x - p.x) - S.headingOf(p);
     return (2 * front * back) / (front + back - (front - back) * Math.cos(angle));
   }
+  /** The furthest p can run straight ahead, with the energy he has. */
+  const maxMove = (p) => MAX_MOVE * p.energy;
+  /** The furthest p can send the ball straight ahead, with the energy he has. */
+  const maxKick = (p) => MAX_KICK * (KICK_EMPTY + (1 - KICK_EMPTY) * p.energy);
+
+  /**
+   * p's energy after a turn in which he runs to `plan` (nowhere when there is none).
+   * The scale is always the same: the furthest anybody can run, straight ahead and fresh.
+   */
+  function energyAfter(p, plan) {
+    const share = plan ? Math.min(1, dist(p, plan) / MAX_MOVE) : 0;
+    const change = share > NEUTRAL
+      ? -TIRE * (share - NEUTRAL) / (1 - NEUTRAL)
+      : REST * (NEUTRAL - share) / NEUTRAL;
+    return Math.round(clamp(p.energy + change, 0, 1) * 1000) / 1000;
+  }
+
   /** How far the ball can be sent towards (x, y): the oval of whoever has it, around the ball. */
   function kickReach(x, y) {
     const p = holder();
-    return p ? MAX_KICK * stretch(p, x, y, ball) : MAX_KICK;
+    return p ? maxKick(p) * stretch(p, x, y, ball) : MAX_KICK;
   }
 
   /** Whether (x, y) is inside the lines, at least `margin` away from them. */
@@ -115,7 +132,7 @@
   function limitPlayer(p, tx, ty) {
     if (p === match.throwIn) return null; // he throws before he moves
     const end = sweep(p, tx, ty, {
-      maxDistance: MAX_MOVE * stretch(p, tx, ty),
+      maxDistance: maxMove(p) * stretch(p, tx, ty),
       inside: (x, y) => playerOk(p, x, y),
     });
     if (end.moved < 3) return null;
@@ -140,7 +157,7 @@
     if (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B) return true;
     const past = ball.x < FIELD.left - B || ball.x > FIELD.right + B;
     // In front of the goal it is out only when it flies over the bar.
-    return past && (Math.abs(ball.y - FIELD.cy) > GOAL_HALF || ball.z > window.Football.constants.BAR);
+    return past && (Math.abs(ball.y - FIELD.cy) > GOAL_HALF || ball.z > BAR);
   }
 
   /** How far the ball gets towards (tx, ty): at most kickReach, and a little past the lines at most. */
@@ -217,7 +234,7 @@
   // --- Kick-off -------------------------------------------------------------
 
   function kickoff(team) {
-    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; delete p.heading; });
+    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; p.energy = 1; delete p.heading; });
     match.throwIn = null;
     match.zone = null;
     ball.z = 0;
@@ -295,8 +312,8 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
-    match, other, holder, stretch, ovalReach, kickReach, spotOf, onPitch, clampToPitch,
+    constants: { MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
+    match, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

@@ -21,6 +21,10 @@ The computer plays red. It decides after you press **Go** and sees only where ev
 5. Under pressure, he also passes sideways or back.
 6. With no pass, he runs with the ball into free space.
 
+### Energy
+
+Running more than half the longest run there is (straight ahead, at full energy) costs energy; less wins it back. A player with little energy (under 60%) only runs half of what he can, to recover. The one nearest the ball keeps running.
+
 ### Restarts
 
 - **Kick-off:** pass to the nearest team-mate.
@@ -35,7 +39,7 @@ The computer plays red. It decides after you press **Go** and sees only where ev
 
 | File | What it has |
 |---|---|
-| `positional.js` | The "positional" bot: its values (distances) and which rules each scenario uses |
+| `positional.js` | The "positional" bot: which rules each scenario uses (its values are in `../config.js`) |
 | `attack.js` | Rules with the ball |
 | `defend.js` | Rules without the ball, and for the keeper |
 | `tools.js` | Helpers to read the pitch (free space, passing lanes) |
@@ -43,7 +47,7 @@ The computer plays red. It decides after you press **Go** and sees only where ev
 
 ## How to change it
 
-**Change a value** (for example, shoot from closer): `settings` in `positional.js`.
+**Change a value** (for example, shoot from closer): `cpu` in `../config.js`.
 
 **New rule:** a function that takes the turn (`turn`: `owner`, `ours`, `keeper`, `field`, `settings`) and writes plans with `setPlayerPlan` or `setBallPlan`. Then add it to the `rules` list of a scenario. A rule for the player on the ball returns `true` when it has decided, and goes into `onBall(...)`, in order of preference.
 

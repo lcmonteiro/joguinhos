@@ -7,19 +7,14 @@
   // file only knows shapes and positions.
   const { createCanvas } = window.Engine;
 
-  // The pitch is laid out lengthwise (800 x 520) and drawn rotated 90 degrees,
-  // so the canvas is portrait with the goals at the top and bottom.
-  const WIDTH = 800; // pitch length
-  const HEIGHT = 520; // pitch width
+  // The pitch is laid out lengthwise and drawn rotated 90 degrees, so the canvas
+  // is portrait with the goals at the top and bottom. Sizes are in config.js.
+  const { WIDTH, HEIGHT, MARGIN_END, MARGIN_SIDE, GOAL_HALF, GOAL_DEPTH, BOX, PLAYER_R, BALL_R } = window.FootballConfig.board;
 
   // Pitch rectangle (the lines). Goals sit outside it on the left and right.
-  const FIELD = { left: 34, right: 766, top: 8, bottom: 512 };
+  const FIELD = { left: MARGIN_END, right: WIDTH - MARGIN_END, top: MARGIN_SIDE, bottom: HEIGHT - MARGIN_SIDE };
   FIELD.cx = (FIELD.left + FIELD.right) / 2;
   FIELD.cy = (FIELD.top + FIELD.bottom) / 2;
-  const GOAL_HALF = 60; // half the goal mouth height
-  const GOAL_DEPTH = 28;
-  const PLAYER_R = 14;
-  const BALL_R = 7;
 
   // Home attacks to the right (+1), away attacks to the left (-1) in pitch space.
   const TEAMS = { home: { dir: 1 }, away: { dir: -1 } };
@@ -48,6 +43,7 @@
       fieldLine: v('field-line'),
       fieldLineWidth: n('field-line-width'),
       lineWidth: n('line-width'),
+      energyWidth: n('energy-width'),
       goalLine: v('goal-line'),
       goalNet: v('goal-net'),
       home: { line: v('home-line'), fill: v('home-fill'), number: v('home-number') },
@@ -107,8 +103,8 @@
 
     for (const side of [-1, 1]) {
       const x = side < 0 ? left : right;
-      const boxW = 110;
-      const boxH = 220;
+      const boxW = BOX;
+      const boxH = BOX * 2;
       const smallW = 40;
       const smallH = 120;
       ctx.strokeRect(side < 0 ? x : x - boxW, cy - boxH / 2, boxW, boxH);
@@ -163,13 +159,34 @@
   function drawPlayer(p) {
     const colors = theme[p.team];
     const r = PLAYER_R;
-    stroke(colors.line);
+    const shape = () => {
+      ctx.beginPath();
+      if (p.keeper) ctx.roundRect(p.x - r, p.y - r, r * 2, r * 2, theme.keeperCorner);
+      else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    };
+    // The outline is his energy: that much of it, clockwise from the top of the
+    // screen, is in the team's line colour and the rest in the inside colour.
     ctx.fillStyle = colors.fill;
-    ctx.beginPath();
-    if (p.keeper) ctx.roundRect(p.x - r, p.y - r, r * 2, r * 2, theme.keeperCorner);
-    else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    shape();
     ctx.fill();
+    stroke(colors.fill, theme.energyWidth);
     ctx.stroke();
+    const energy = p.energy ?? 1;
+    if (energy > 0) {
+      ctx.save();
+      if (energy < 1) {
+        const top = Math.PI; // in pitch space, as the board is drawn rotated
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.arc(p.x, p.y, r * 2, top, top + energy * Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+      }
+      shape();
+      stroke(colors.line, theme.energyWidth);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // A small marker on the rim points the way he is heading; on the keeper it sits
     // outside the square, corners included.
@@ -229,7 +246,7 @@
   function lineup(team) {
     const { dir } = TEAMS[team];
     const own = ownLine(team);
-    const at = (number, dx, dy, keeper = false) => ({ team, number, keeper, r: PLAYER_R, x: own + dir * dx, y: FIELD.cy + dy });
+    const at = (number, dx, dy, keeper = false) => ({ team, number, keeper, energy: 1, r: PLAYER_R, x: own + dir * dx, y: FIELD.cy + dy });
     // Shirt numbers 1 to 5: the keeper is 1, then the two defenders, then the two forwards.
     return [
       at(1, 22, 0, true),

@@ -9,14 +9,10 @@
   const { players, ball } = scene;
   const { CONTACT, POSSESS } = F.constants;
   const { ballOk, clampToPitch } = F;
+  const { TOUCH_EVERY, TOUCH_REACH, STEAL_EXTRA, STEAL_BACK_EXTRA, STEAL_WAIT, RECEIVE, CLOSE } = window.FootballConfig.ball;
+  const STEAL_REACH = CONTACT + STEAL_EXTRA;     // an opponent with a loose ball this close in front of him can take it
+  const STEAL_BACK = CONTACT + STEAL_BACK_EXTRA; // and this close behind him: an oval
 
-  const TOUCH_EVERY = 55;        // a dribbling player touches the ball about this often (distance)
-  const TOUCH_REACH = 24;        // how far a touch pushes the ball ahead of the player's feet
-  const STEAL_REACH = CONTACT + 14; // an opponent with a loose ball this close in front of him can take it
-  const STEAL_BACK = CONTACT + 1;   // and this close behind him (to his side, about 27): an oval
-  const STEAL_WAIT = 0.15;       // seconds after the ball changes feet before it can again
-  const RECEIVE = 0.5;           // seconds to bring a ball won on the run round in front of him
-  const CLOSE = 0.25;            // in the last moments of a turn he gathers the ball to his foot
 
   /** The dribble of player p for the rest of his move, or null when he is not going anywhere. */
   function start(run, p, after = 0) {

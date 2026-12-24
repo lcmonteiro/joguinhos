@@ -9,10 +9,8 @@
   const { dist } = window.Physics;
   const { players, ball } = window.FootballScene.scene;
   const { CONTACT } = F.constants;
+  const { PULL_RANGE, PULL_SPEED, PULL_MAX } = window.FootballConfig.pull;
 
-  const PULL_RANGE = 70;         // the ball pulls players this close to it
-  const PULL_SPEED = 160;        // how fast it pulls a player right next to it (per second)
-  const PULL_MAX = 55;           // how far it can draw a player off his plan in one turn
 
   /**
    * Moves the players near the ball a little towards it, for one step of the turn.
