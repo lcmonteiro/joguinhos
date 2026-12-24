@@ -63,7 +63,7 @@ A friend code is not secret, so friends also share a long secret key, made the f
 
 The nickname, code, keys and friends are kept in the browser (`localStorage`), so clearing its data loses them. PeerJS's free broker carries the first handshake. It does not reserve codes: while you are offline, somebody who knows your code could use it.
 
-To support requests in a new game, load `shared/friends.js` and call `Friends.setGame({ id, title, busy(), host(), join(code), cancel() })`, where `host()` resolves with a match code (see `games/football/online.js`).
+To support requests in a new game, load `shared/friends.js` and call `Friends.setGame({ id, title, busy(), host(), join(code), cancel() })`, where `host()` resolves with a match code (see `games/football/online.js`). `Friends.loadPeer()` and `Friends.randomCode(length)` load PeerJS and make codes for the game's own connection.
 
 ## Light and dark mode
 

@@ -52,9 +52,10 @@
   const friend = (id) => friends.find((f) => f.id === id);
   const nameOf = (f) => f.nick || f.id;
 
-  function randomCode() {
+  /** A random code of friend-code characters, of any length. */
+  function randomCode(length = 8) {
     let c = '';
-    for (const b of crypto.getRandomValues(new Uint8Array(8))) c += ALPHABET[b % ALPHABET.length];
+    for (const b of crypto.getRandomValues(new Uint8Array(length))) c += ALPHABET[b % ALPHABET.length];
     return c;
   }
 
@@ -626,6 +627,7 @@
 
   window.Friends = {
     setGame, timing, mount, arrange, open,
+    loadPeer, randomCode, // for a game's own connection
     close: () => dialog.close(),
     get isOpen() { return dialog.open; },
     get nick() { return profile?.nick || ''; },
