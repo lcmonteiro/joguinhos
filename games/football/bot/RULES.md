@@ -23,7 +23,7 @@ The computer plays red. It decides after you press **Go** and sees only where ev
 
 ### Energy
 
-A player with little energy (under 60%) only runs half of what he can, to recover. The one nearest the ball keeps running.
+Running more than half the longest run there is (straight ahead, at full energy) costs energy; less wins it back. A player with little energy (under 60%) only runs half of what he can, to recover. The one nearest the ball keeps running.
 
 ### Restarts
 

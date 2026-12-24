@@ -18,17 +18,18 @@ describe('energy', { timeout: 120000 }, () => {
         return to ? Math.round(to.x - p.x) : 0;
       };
       p.heading = 0;
-      const after = (share) => F.energyAfter(p, share ? { x: p.x + share * F.maxMove(p), y: p.y } : undefined);
-      const out = { full: reach(), sprint: after(1), half: after(0.5) };
+      const after = (run) => F.energyAfter(p, run ? { x: p.x + run, y: p.y } : undefined);
+      // 150 is the longest run there is: straight ahead at full energy.
+      const out = { full: reach(), sprint: after(150), half: after(75), side: F.energyAfter(p, { x: p.x, y: p.y + 97.5 }) };
       p.energy = 0.5;
-      Object.assign(out, { tired: reach(), rest: after(0), jog: after(0.25) });
+      Object.assign(out, { tired: reach(), rest: after(0), jog: after(37.5), allOut: after(75) });
       p.energy = 0;
       Object.assign(out, { empty: reach(), recover: after(0) });
       F.kickoff('home');
       out.fresh = p.energy;
       return out;
     });
-    assert.deepEqual(result, { full: 150, sprint: 0.8, half: 1, tired: 75, rest: 0.7, jog: 0.6, empty: 0, recover: 0.2, fresh: 1 });
+    assert.deepEqual(result, { full: 150, sprint: 0.8, half: 1, side: 0.94, tired: 75, rest: 0.7, jog: 0.6, allOut: 0.5, empty: 0, recover: 0.2, fresh: 1 });
   });
 
   it('is the same on both phones of an online match', async () => {

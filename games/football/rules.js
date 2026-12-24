@@ -14,8 +14,8 @@
   // Distances are given for straight ahead; to the side he reaches 0.65 of them, behind 0.48.
   const OVAL = 0.35;             // how long the oval is: 0 would be a circle
   // Energy, from 0 to 1, shortens how far a player can run: at 0.5 half as far, at 0
-  // not at all. A run over half of what he can do tires him, a shorter one rests him.
-  const TIRE = 0.2;              // energy lost by running as far as he can
+  // not at all. A run over half of MAX_MOVE tires him, a shorter one rests him.
+  const TIRE = 0.2;              // energy lost by running MAX_MOVE
   const REST = 0.2;              // energy won by standing still
   const GAP = 1;                 // space kept between two players that meet
   const CONTACT = R + B;         // distance at which the ball touches a player
@@ -83,10 +83,12 @@
   /** The furthest p can run straight ahead, with the energy he has. */
   const maxMove = (p) => MAX_MOVE * p.energy;
 
-  /** p's energy after a turn in which he runs to `plan` (nowhere when there is none). */
+  /**
+   * p's energy after a turn in which he runs to `plan` (nowhere when there is none).
+   * The scale is always the same: the furthest anybody can run, straight ahead and fresh.
+   */
   function energyAfter(p, plan) {
-    const limit = plan ? maxMove(p) * stretch(p, plan.x, plan.y) : 0;
-    const share = limit > 0 ? Math.min(1, dist(p, plan) / limit) : 0;
+    const share = plan ? Math.min(1, dist(p, plan) / MAX_MOVE) : 0;
     const change = share > 0.5 ? -TIRE * (share - 0.5) * 2 : REST * (0.5 - share) * 2;
     return Math.round(clamp(p.energy + change, 0, 1) * 1000) / 1000;
   }
