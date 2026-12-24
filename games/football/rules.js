@@ -53,8 +53,7 @@
   // Nobody has a ball that is up in the air (ball.z, see bounce.js).
   // How far p reaches for it: an oval of its own, rounder than the others, so that a
   // ball touching him is always within reach, whichever way he faces.
-  const holdReach = (p) => (2 * HOLD_FRONT * HOLD_BACK) / (HOLD_FRONT + HOLD_BACK
-    - (HOLD_FRONT - HOLD_BACK) * Math.cos(Math.atan2(ball.y - p.y, ball.x - p.x) - S.headingOf(p)));
+  const holdReach = (p) => ovalReach(p, ball.x, ball.y, HOLD_FRONT, HOLD_BACK);
 
   function holder() {
     if (ball.z > window.Football.constants.REACH_Z) return null;
@@ -72,6 +71,11 @@
   /** By how much p's oval stretches a distance in the direction of (x, y), seen from `from`. */
   const stretch = (p, x, y, from = p) =>
     (1 - OVAL) / (1 - OVAL * Math.cos(Math.atan2(y - from.y, x - from.x) - S.headingOf(p)));
+  /** How far p's oval goes towards (x, y), given how far it goes in front of him and behind. */
+  function ovalReach(p, x, y, front, back) {
+    const angle = Math.atan2(y - p.y, x - p.x) - S.headingOf(p);
+    return (2 * front * back) / (front + back - (front - back) * Math.cos(angle));
+  }
   /** How far the ball can be sent towards (x, y): the oval of whoever has it, around the ball. */
   function kickReach(x, y) {
     const p = holder();
@@ -292,7 +296,7 @@
 
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
-    match, other, holder, stretch, kickReach, spotOf, onPitch, clampToPitch,
+    match, other, holder, stretch, ovalReach, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
 })();
