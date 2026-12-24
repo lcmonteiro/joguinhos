@@ -15,7 +15,9 @@
   const OVAL = 0.35;             // how long the oval is: 0 would be a circle
   const GAP = 1;                 // space kept between two players that meet
   const CONTACT = R + B;         // distance at which the ball touches a player
-  const POSSESS = CONTACT + 7;   // a player this close to the ball has it
+  const POSSESS = CONTACT + 7;   // further than this from a dribbler's feet the ball is loose
+  const HOLD_FRONT = 30;         // a player has a ball this close in front of him...
+  const HOLD_BACK = 22;          // ...or this close behind him (to his side, about 25)
   const BOX = 110;               // depth of the penalty area; keepers stay inside
   const OUT_REACH = B + 6;       // how far past a line a pass or shot can be aimed
   const BACK_OFF = 60;           // how far opponents stand from a restart
@@ -49,8 +51,10 @@
   // --- Who has the ball -----------------------------------------------------
 
   // Nobody has a ball that is up in the air (ball.z, see bounce.js).
-  // He reaches it further in front of him (his oval), but always when it is at his body.
-  const holdReach = (p) => Math.max(CONTACT + 2, POSSESS * stretch(p, ball.x, ball.y));
+  // How far p reaches for it: an oval of its own, rounder than the others, so that a
+  // ball touching him is always within reach, whichever way he faces.
+  const holdReach = (p) => (2 * HOLD_FRONT * HOLD_BACK) / (HOLD_FRONT + HOLD_BACK
+    - (HOLD_FRONT - HOLD_BACK) * Math.cos(Math.atan2(ball.y - p.y, ball.x - p.x) - S.headingOf(p)));
 
   function holder() {
     if (ball.z > window.Football.constants.REACH_Z) return null;
@@ -287,7 +291,7 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, OVAL, GAP, CONTACT, POSSESS, BACK_OFF },
+    constants: { MAX_MOVE, MAX_KICK, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
     match, other, holder, stretch, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
