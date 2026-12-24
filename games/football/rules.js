@@ -14,7 +14,8 @@
   // Distances are given for straight ahead; to the side he reaches 0.65 of them, behind 0.48.
   const OVAL = 0.35;             // how long the oval is: 0 would be a circle
   // Energy, from 0 to 1, shortens how far a player can run: at 0.5 half as far, at 0
-  // not at all. A run over half of MAX_MOVE tires him, a shorter one rests him.
+  // not at all. A run over NEUTRAL tires him, a shorter one rests him.
+  const NEUTRAL = 0.5;           // the run that neither tires nor rests, as a part of MAX_MOVE (between 0 and 1)
   const TIRE = 0.2;              // energy lost by running MAX_MOVE
   const REST = 0.2;              // energy won by standing still
   const GAP = 1;                 // space kept between two players that meet
@@ -89,7 +90,9 @@
    */
   function energyAfter(p, plan) {
     const share = plan ? Math.min(1, dist(p, plan) / MAX_MOVE) : 0;
-    const change = share > 0.5 ? -TIRE * (share - 0.5) * 2 : REST * (0.5 - share) * 2;
+    const change = share > NEUTRAL
+      ? -TIRE * (share - NEUTRAL) / (1 - NEUTRAL)
+      : REST * (NEUTRAL - share) / NEUTRAL;
     return Math.round(clamp(p.energy + change, 0, 1) * 1000) / 1000;
   }
 
@@ -312,7 +315,7 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, TIRE, REST, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
+    constants: { MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
     match, other, holder, stretch, ovalReach, maxMove, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
