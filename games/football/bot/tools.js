@@ -4,7 +4,7 @@
   const { dist, clamp, lerp } = window.Physics;
   const { FIELD, scene } = window.FootballScene;
   const { players, ball } = scene;
-  const { MAX_MOVE, MAX_KICK, CONTACT } = F.constants;
+  const { MAX_MOVE, CONTACT } = F.constants;
   const { limitPlayer, limitBall } = F;
 
   const CPU = 'away';

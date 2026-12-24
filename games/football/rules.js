@@ -7,11 +7,17 @@
   const { FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R: R, BALL_R: B, scene, ownLine } = S;
   const { players, ball } = scene;
 
-  const MAX_MOVE = 150;          // how far a player can go in one turn
-  const MAX_KICK = 300;          // how far the ball can go in one turn
+  const MAX_MOVE = 150;          // the furthest a player goes in one turn: straight ahead
+  const MAX_KICK = 300;          // the furthest the ball goes in one turn: straight ahead
+  // A player sees, runs, passes and shoots best forwards. So his reach is not a circle
+  // but an oval with him at one of its two focus points, the long side the way he faces.
+  // Distances are given for straight ahead; to the side he reaches 0.65 of them, behind 0.48.
+  const OVAL = 0.35;             // how long the oval is: 0 would be a circle
   const GAP = 1;                 // space kept between two players that meet
   const CONTACT = R + B;         // distance at which the ball touches a player
-  const POSSESS = CONTACT + 7;   // a player this close to the ball has it
+  const POSSESS = CONTACT + 7;   // further than this from a dribbler's feet the ball is loose
+  const HOLD_FRONT = 30;         // a player has a ball this close in front of him...
+  const HOLD_BACK = 22;          // ...or this close behind him (to his side, about 25)
   const BOX = 110;               // depth of the penalty area; keepers stay inside
   const OUT_REACH = B + 6;       // how far past a line a pass or shot can be aimed
   const BACK_OFF = 60;           // how far opponents stand from a restart
@@ -45,9 +51,36 @@
   // --- Who has the ball -----------------------------------------------------
 
   // Nobody has a ball that is up in the air (ball.z, see bounce.js).
-  const holder = () => (ball.z > window.Football.constants.REACH_Z ? null : nearest(players, ball.x, ball.y, POSSESS));
+  // How far p reaches for it: an oval of its own, rounder than the others, so that a
+  // ball touching him is always within reach, whichever way he faces.
+  const holdReach = (p) => ovalReach(p, ball.x, ball.y, HOLD_FRONT, HOLD_BACK);
+
+  function holder() {
+    if (ball.z > window.Football.constants.REACH_Z) return null;
+    let best = null;
+    let share = 1;               // how far into his reach the ball is: the deepest wins
+    for (const p of players) {
+      const s = dist(p, ball) / holdReach(p);
+      if (s <= share) { best = p; share = s; }
+    }
+    return best;
+  }
 
   // --- Where things may go --------------------------------------------------
+
+  /** By how much p's oval stretches a distance in the direction of (x, y), seen from `from`. */
+  const stretch = (p, x, y, from = p) =>
+    (1 - OVAL) / (1 - OVAL * Math.cos(Math.atan2(y - from.y, x - from.x) - S.headingOf(p)));
+  /** How far p's oval goes towards (x, y), given how far it goes in front of him and behind. */
+  function ovalReach(p, x, y, front, back) {
+    const angle = Math.atan2(y - p.y, x - p.x) - S.headingOf(p);
+    return (2 * front * back) / (front + back - (front - back) * Math.cos(angle));
+  }
+  /** How far the ball can be sent towards (x, y): the oval of whoever has it, around the ball. */
+  function kickReach(x, y) {
+    const p = holder();
+    return p ? MAX_KICK * stretch(p, x, y, ball) : MAX_KICK;
+  }
 
   /** Whether (x, y) is inside the lines, at least `margin` away from them. */
   const onPitch = (x, y, margin) => x >= FIELD.left + margin && x <= FIELD.right - margin
@@ -74,15 +107,15 @@
   }
 
   /**
-   * Limits a wish "player p goes to (tx, ty)" to what is allowed: at most MAX_MOVE
-   * away and inside the pitch. Other players don't limit it: he may try any path,
+   * Limits a wish "player p goes to (tx, ty)" to what is allowed: inside his oval
+   * and inside the pitch. Other players don't limit it: he may try any path,
    * and pushes past whoever he meets (jostle.js).
    * Returns { x, y } or null when the player would not move.
    */
   function limitPlayer(p, tx, ty) {
     if (p === match.throwIn) return null; // he throws before he moves
     const end = sweep(p, tx, ty, {
-      maxDistance: MAX_MOVE,
+      maxDistance: MAX_MOVE * stretch(p, tx, ty),
       inside: (x, y) => playerOk(p, x, y),
     });
     if (end.moved < 3) return null;
@@ -110,9 +143,9 @@
     return past && (Math.abs(ball.y - FIELD.cy) > GOAL_HALF || ball.z > window.Football.constants.BAR);
   }
 
-  /** How far the ball gets towards (tx, ty): at most MAX_KICK, and a little past the lines at most. */
+  /** How far the ball gets towards (tx, ty): at most kickReach, and a little past the lines at most. */
   function sweepBall(tx, ty, obstacles) {
-    const end = sweep(ball, tx, ty, { obstacles, maxDistance: MAX_KICK, inside: ballReach });
+    const end = sweep(ball, tx, ty, { obstacles, maxDistance: kickReach(tx, ty), inside: ballReach });
     return end.moved < 3 ? null : { x: end.x, y: end.y };
   }
 
@@ -262,8 +295,8 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, GAP, CONTACT, POSSESS, BACK_OFF },
-    match, other, holder, spotOf, onPitch, clampToPitch,
+    constants: { MAX_MOVE, MAX_KICK, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
+    match, other, holder, stretch, ovalReach, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

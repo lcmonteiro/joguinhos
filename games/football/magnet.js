@@ -4,6 +4,7 @@
   // opponents feel it, and the player who has just passed or shot never does.
   // It bends a run but does not lengthen it: a running player covers the same
   // distance, just in another direction. A standing player is drawn over.
+  // It draws a player further and harder when it is in front of him (his oval).
   const F = window.Football;
   const { dist } = window.Physics;
   const { players, ball } = window.FootballScene.scene;
@@ -25,12 +26,14 @@
     players.forEach((p, i) => {
       if (p === passer || (owner && p.team === owner.team)) return;
       const d = dist(p, ball);
-      if (d > PULL_RANGE) return;
+      const oval = F.stretch(p, ball.x, ball.y);
+      const range = PULL_RANGE * oval;
+      if (d > range) return;
       run.attracted.add(p);
       if (d <= CONTACT + 1) return;
       const used = run.pulled.get(p) || 0;
       // Stronger the closer he is.
-      const step = Math.min(PULL_SPEED * (1.5 - d / PULL_RANGE) * dt, d - (CONTACT + 1), PULL_MAX - used);
+      const step = Math.min(PULL_SPEED * oval * (1.5 - d / range) * dt, d - (CONTACT + 1), PULL_MAX * oval - used);
       if (step <= 0) return;
       let dx = ((ball.x - p.x) / d) * step;
       let dy = ((ball.y - p.y) / d) * step;

@@ -5,7 +5,7 @@
   const { dist } = window.Physics;
   const { FIELD, PLAYER_R: R, BALL_R: B, scene, hooks } = S;
   const { players, ball } = scene;
-  const { MAX_MOVE, MAX_KICK } = F.constants;
+  const { MAX_MOVE, MAX_KICK, OVAL } = F.constants;
   const { setPlayerPlan, setBallPlan } = F;
 
   // While planning, a player's arrow points along his planned path. A keeper without
@@ -134,6 +134,15 @@
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
 
+  /** The oval of how far something at `at` can go, for a player facing `heading`. */
+  function reachOval(ctx, at, heading, base) {
+    const long = base / (1 + OVAL); // half the long axis: base is the reach straight ahead
+    const short = long * Math.sqrt(1 - OVAL * OVAL);
+    const shift = long * OVAL; // from the player (a focus) to the middle
+    ctx.beginPath();
+    ctx.ellipse(at.x + Math.cos(heading) * shift, at.y + Math.sin(heading) * shift, long, short, heading, 0, Math.PI * 2);
+  }
+
   /** The circle the other team has to stay out of while a restart is taken. */
   function drawZone() {
     const { zone } = F.match;
@@ -166,14 +175,17 @@
     // How far the piece being dragged can go.
     if (selected) {
       const from = pieceOf(selected);
-      const reach = selected === 'ball' ? MAX_KICK : MAX_MOVE;
+      const who = selected === 'ball' ? F.holder() : selected;
+      const base = selected === 'ball' ? MAX_KICK : MAX_MOVE;
       ctx.save();
       ctx.beginPath();
       ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
       ctx.clip();
       ctx.globalAlpha = th.planOpacity * 0.4;
       ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[me].line;
-      S.circle(from.x, from.y, reach); ctx.stroke();
+      if (who) reachOval(ctx, from, S.headingOf(who), base);
+      else S.circle(from.x, from.y, base);
+      ctx.stroke();
       ctx.restore();
     }
 

@@ -54,6 +54,7 @@
       t: 'state',
       pos: players.map((p) => [p.x, p.y]),
       ball: [ball.x, ball.y],
+      headings: players.map(S.headingOf), // where each one faces decides how far he can go
       throwIn: players.indexOf(match.throwIn), // -1 when there is none
       kicker: players.indexOf(match.kicker),
       zone: match.zone,
@@ -89,25 +90,22 @@
   function applyState(msg) {
     msg.pos.forEach(([x, y], i) => { players[i].x = x; players[i].y = y; });
     ball.x = msg.ball[0]; ball.y = msg.ball[1];
+    msg.headings?.forEach((h, i) => { players[i].heading = h; });
     ball.z = 0;
     // Back after a drop on the same turn: what you had planned still stands.
     const keepPlans = msg.resumed && msg.turn === match.turn && match.phase === 'plan';
     match.score.home = msg.score.home; match.score.away = msg.score.away;
     match.turn = msg.turn;
-    // The restart after a goal: arrows point up the pitch again, as at the host.
-    if (match.phase === 'goal' && msg.phase === 'plan') players.forEach((p) => delete p.heading);
     match.phase = msg.phase;
     match.run = null;
     match.throwIn = players[msg.throwIn] || null;
     match.kicker = players[msg.kicker] || null;
     match.zone = msg.zone || null;
-    if (match.throwIn) match.throwIn.heading = match.throwIn.y < S.FIELD.cy ? Math.PI / 2 : -Math.PI / 2;
     if (msg.phase === 'plan') {
       if (!keepPlans) F.clearPlans();
       match.locked = false;
       hostHold = false;
       match.selected = null;
-      F.turn.faceBall();
     }
     F.controls.showScorer(msg.scorer);
     F.controls.update();
