@@ -120,8 +120,8 @@
       if (d < BACK_OFF && d < dist(p, zone)) return false;
     }
     if (p.keeper) {
-      const inX = p.team === 'home' ? x <= FIELD.left + BOX - R : x >= FIELD.right - BOX + R;
-      if (!inX || Math.abs(y - FIELD.cy) > BOX - R) return false;
+      const fromLine = (x - ownLine(p.team)) * S.TEAMS[p.team].dir;
+      if (fromLine > BOX - R || Math.abs(y - FIELD.cy) > BOX - R) return false;
     }
     return true;
   }
@@ -267,7 +267,8 @@
     match.zone = null;           // everybody has to be able to step away first
     const sideLine = (ball.y < FIELD.top - B || ball.y > FIELD.bottom + B)
       && ball.x >= FIELD.left - B && ball.x <= FIELD.right + B;
-    const ownEnd = team === 'home' ? ball.x < FIELD.left - B : ball.x > FIELD.right + B;
+    const { dir } = S.TEAMS[team];
+    const ownEnd = (ball.x - ownLine(team)) * dir < -B;
     const mine = players.filter((p) => p.team === team);
     let taker;
     if (sideLine) {
@@ -279,7 +280,7 @@
       match.throwIn = taker;
     } else if (ownEnd) {
       taker = mine.find((p) => p.keeper);
-      ball.x = team === 'home' ? FIELD.left + 50 : FIELD.right - 50;
+      ball.x = ownLine(team) + dir * 50;
       ball.y = FIELD.cy;
     } else {
       Object.assign(ball, clampToPitch(ball.x, ball.y, B));
