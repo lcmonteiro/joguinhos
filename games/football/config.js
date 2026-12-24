@@ -18,11 +18,19 @@ window.FootballConfig = {
     BALL_R: 7,
   },
 
+  // The match.
+  match: {
+    CHANGE_ENDS_AT: 2,   // goals one team needs for both teams to change ends
+    WIN_AT: 4,           // goals that win the match and end it
+  },
+
   // Time.
   time: {
     TURN_SECONDS: 1.4,   // how long the moves of a turn take to play out
     TICK: 1 / 120,       // simulation step, the same on every screen
     GOAL_PAUSE: 900,     // ms before the restart after a goal
+    CHANGE_PAUSE: 2500,  // ...and after the goal that makes the teams change ends, with a sign up
+    TURN_ROUND: 900,     // ms the board takes to swing round when they do
     OUT_PAUSE: 700,      // ms before the restart after the ball goes out
   },
 

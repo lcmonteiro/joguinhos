@@ -3,6 +3,7 @@
   // pressing Go is handed to play.js.
   const F = window.Football;
 
+  const S = window.FootballScene;
   const container = document.getElementById('game');
   const bar = document.createElement('div');
   bar.className = 'board-controls';
@@ -25,6 +26,40 @@
       <span class="badge" hidden>0</span>
     </button>`;
   container.appendChild(bar);
+  // A big sign over the middle of the pitch: the teams change ends, or somebody won.
+  const sign = document.createElement('div');
+  sign.className = 'board-sign';
+  sign.setAttribute('role', 'status');
+  sign.hidden = true;
+  sign.innerHTML = `
+    <span class="confetti" aria-hidden="true">${'<i></i>'.repeat(18)}</span>
+    <span class="icon" aria-hidden="true"></span>
+    <strong></strong>
+    <b class="score"></b>
+    <span class="detail"></span>`;
+  // Each piece of confetti falls from its own place, at its own moment.
+  sign.querySelectorAll('.confetti i').forEach((piece, i) => {
+    piece.style.left = `${(i * 37) % 97}%`;
+    piece.style.animationDelay = `${0.4 + ((i * 7) % 18) / 10}s`;
+  });
+  const SWAP = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5"/></svg>';
+  container.appendChild(sign);
+  const placeSign = () => { sign.style.top = `${S.canvas.offsetTop + S.canvas.offsetHeight / 2}px`; };
+  window.addEventListener('resize', placeSign);
+
+  /** Puts up the sign ({ kind, title, score, detail, party }), or takes it down (null). */
+  function showSign(what) {
+    sign.hidden = !what;
+    if (!what) return;
+    // Only on a new sign, so that the icon's movement is not started again.
+    if (sign.dataset.kind !== what.kind) sign.querySelector('.icon').innerHTML = what.kind === 'change' ? SWAP : '🏆';
+    sign.dataset.kind = what.kind;
+    sign.classList.toggle('party', Boolean(what.party));
+    sign.querySelector('.score').textContent = what.score || '';
+    sign.querySelector('strong').textContent = what.title;
+    sign.querySelector('.detail').textContent = what.detail;
+    placeSign();
+  }
   const goButton = bar.querySelector('.go');
   goButton.addEventListener('click', () => F.flow.go());
   // Enter also plays the turn (unless a button has the focus and Enter would press that).
@@ -43,7 +78,9 @@
       side.querySelector('.n').textContent = score[team];
       side.classList.toggle('has-ball', owner === team);
     }
-    bar.querySelector('.turn').textContent = `Turn ${turn}`;
+    const over = phase === 'over';
+    const result = !over ? '' : F.winner() === me ? 'You win!' : online ? 'You lose' : 'CPU wins';
+    bar.querySelector('.turn').textContent = over ? result : `Turn ${turn}`;
     bar.querySelector(`.team.${me} .name`).textContent = 'You';
     bar.querySelector(`.team.${F.other(me)} .name`).textContent = !online ? 'CPU'
       : friendReady ? 'Ready ✓' : friendName || 'Friend';
@@ -53,6 +90,7 @@
       : offline ? 'Connection lost. Reconnecting…'
       : phase === 'run' ? 'Playing the turn…'
       : phase === 'goal' ? 'Goal!'
+      : over ? 'Full time'
       : phase === 'out' ? 'Out!'
       : locked ? 'Waiting for your friend…'
       : friendReady ? 'Your friend is ready. Press Go!'
@@ -60,12 +98,23 @@
 
     const planning = phase === 'plan';
     const needsPass = planning && !locked && F.passMissing();
-    goButton.disabled = !planning || locked || needsPass;
+    goButton.disabled = over ? locked : !planning || locked || needsPass;
     goButton.classList.toggle('ready', planning && !locked && !needsPass && moves > 0);
     goButton.classList.toggle('goal', phase === 'goal');
     goButton.classList.toggle('running', phase === 'run' || phase === 'out');
     goButton.classList.toggle('waiting', planning && (locked || needsPass));
-    const label = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
+    // The board is only turned at the kick-off, so until then the change is still to come.
+    const changing = phase === 'goal' && F.endsChanged() && !S.isTurned();
+    const winner = over ? F.winner() : null;
+    showSign(winner ? {
+      kind: winner,
+      party: winner === me,      // confetti for your own win only
+      title: winner === me ? 'You win!' : online ? `${friendName || 'Your friend'} wins` : 'CPU wins',
+      score: `${score[winner]} – ${score[F.other(winner)]}`,
+      detail: `${winner === 'home' ? 'Blue' : 'Red'} team`,
+    } : changing ? { kind: 'change', title: 'Change ends!', detail: 'The teams swap sides' } : null);
+    const label = over ? (offline ? 'Rejoining…' : 'Play again')
+      : phase === 'run' ? 'Playing' : phase === 'goal' ? (changing ? 'Change ends!' : 'Goal!') : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
     goButton.querySelector('.label').textContent = label;
     const badge = goButton.querySelector('.badge');
     badge.hidden = !goButton.classList.contains('ready');
