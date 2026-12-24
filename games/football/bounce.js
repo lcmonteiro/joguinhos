@@ -118,5 +118,4 @@
   }
 
   F.bounce = { fromKick, fromClash, fly, arcLength };
-  F.constants.REACH_Z = REACH_Z;
 })();

@@ -14,6 +14,9 @@
   const { HOLD_FRONT, HOLD_BACK, LOOSE_EXTRA } = window.FootballConfig.ball;
   const { GAP } = window.FootballConfig.contact;
   const { BACK_OFF, THROW_AHEAD, MIN_PASS } = window.FootballConfig.restart;
+  const { TOUCH_REACH } = window.FootballConfig.ball;
+  const { PULL_RANGE } = window.FootballConfig.pull;
+  const { TURN_SECONDS } = window.FootballConfig.time;
   const { BOX, BAR } = window.FootballConfig.board;
   const { REACH_Z } = window.FootballConfig.air;
   // A player sees, runs, passes and shoots best forwards. So his reach is not a circle
@@ -312,7 +315,11 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
+    // Values the other files and the tests read; all of them are listed here.
+    constants: {
+      MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF,
+      TOUCH_REACH, PULL_RANGE, REACH_Z, BAR, TURN_SECONDS,
+    },
     match, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };

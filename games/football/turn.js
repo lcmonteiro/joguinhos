@@ -166,7 +166,5 @@
     return null;
   }
 
-  F.turn = { create, advance, nudgeBall, faceBall, goalScoredBy, TICK, TURN_SECONDS };
-  F.constants.BAR = BAR;
-  F.constants.TURN_SECONDS = TURN_SECONDS;
+  F.turn = { create, advance, nudgeBall, faceBall, goalScoredBy, TICK };
 })();
