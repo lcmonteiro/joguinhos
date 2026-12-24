@@ -14,6 +14,7 @@
       mark: 34,                  // how close he stands to the opponent he marks
       behind: 130,               // an opponent this far behind the ball is left alone
       keeperOut: 90,             // the keeper may go for a ball this close
+      tired: 0.6,                // with less energy than this, a player off the ball runs less
     },
     // The first that fits the turn is played. The runs come before the ball, so a
     // pass can be played into the space ahead of one.

@@ -21,6 +21,10 @@ The computer plays red. It decides after you press **Go** and sees only where ev
 5. Under pressure, he also passes sideways or back.
 6. With no pass, he runs with the ball into free space.
 
+### Energy
+
+A player with little energy (under 60%) only runs half of what he can, to recover. The one nearest the ball keeps running.
+
 ### Restarts
 
 - **Kick-off:** pass to the nearest team-mate.

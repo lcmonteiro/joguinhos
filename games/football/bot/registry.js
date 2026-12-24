@@ -43,6 +43,24 @@
     const turn = look(bot.settings);
     const scenario = bot.scenarios.find((s) => s.when(turn));
     for (const rule of scenario?.rules || []) rule(turn);
+    pace(turn);
+  }
+
+  /**
+   * Tired players take it easy, so that they get their energy back: their run is cut
+   * to half of what they can do. Not the one nearest the ball, nor the keeper.
+   */
+  function pace({ settings, keeper, field }) {
+    const { ball } = window.FootballScene.scene;
+    const { dist, lerp } = window.Physics;
+    const nearest = [...field].sort((a, b) => dist(a, ball) - dist(b, ball))[0];
+    for (const p of field) {
+      const to = F.match.plans.get(p);
+      if (!to || p === keeper || p === nearest || p.energy >= settings.tired) continue;
+      const half = 0.5 * F.maxMove(p) * F.stretch(p, to.x, to.y);
+      const length = dist(p, to);
+      if (length > half) F.setPlayerPlan(p, lerp(p.x, to.x, half / length), lerp(p.y, to.y, half / length));
+    }
   }
 
   F.bots = { add, variant, names: () => [...bots.keys()] };

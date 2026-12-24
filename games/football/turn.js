@@ -52,6 +52,9 @@
     };
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
+    // Running tires and resting restores, by what was planned: being pushed or pulled
+    // by the ball does not count.
+    for (const p of players) p.energy = F.energyAfter(p, plans.get(p));
     F.clearPlans();
     F.match.throwIn = null;
     F.match.kicker = null;

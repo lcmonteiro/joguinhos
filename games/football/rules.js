@@ -13,6 +13,10 @@
   // but an oval with him at one of its two focus points, the long side the way he faces.
   // Distances are given for straight ahead; to the side he reaches 0.65 of them, behind 0.48.
   const OVAL = 0.35;             // how long the oval is: 0 would be a circle
+  // Energy, from 0 to 1, shortens how far a player can run: at 0.5 half as far, at 0
+  // not at all. A run over half of what he can do tires him, a shorter one rests him.
+  const TIRE = 0.2;              // energy lost by running as far as he can
+  const REST = 0.2;              // energy won by standing still
   const GAP = 1;                 // space kept between two players that meet
   const CONTACT = R + B;         // distance at which the ball touches a player
   const POSSESS = CONTACT + 7;   // further than this from a dribbler's feet the ball is loose
@@ -76,6 +80,17 @@
     const angle = Math.atan2(y - p.y, x - p.x) - S.headingOf(p);
     return (2 * front * back) / (front + back - (front - back) * Math.cos(angle));
   }
+  /** The furthest p can run straight ahead, with the energy he has. */
+  const maxMove = (p) => MAX_MOVE * p.energy;
+
+  /** p's energy after a turn in which he runs to `plan` (nowhere when there is none). */
+  function energyAfter(p, plan) {
+    const limit = plan ? maxMove(p) * stretch(p, plan.x, plan.y) : 0;
+    const share = limit > 0 ? Math.min(1, dist(p, plan) / limit) : 0;
+    const change = share > 0.5 ? -TIRE * (share - 0.5) * 2 : REST * (0.5 - share) * 2;
+    return Math.round(clamp(p.energy + change, 0, 1) * 1000) / 1000;
+  }
+
   /** How far the ball can be sent towards (x, y): the oval of whoever has it, around the ball. */
   function kickReach(x, y) {
     const p = holder();
@@ -115,7 +130,7 @@
   function limitPlayer(p, tx, ty) {
     if (p === match.throwIn) return null; // he throws before he moves
     const end = sweep(p, tx, ty, {
-      maxDistance: MAX_MOVE * stretch(p, tx, ty),
+      maxDistance: maxMove(p) * stretch(p, tx, ty),
       inside: (x, y) => playerOk(p, x, y),
     });
     if (end.moved < 3) return null;
@@ -217,7 +232,7 @@
   // --- Kick-off -------------------------------------------------------------
 
   function kickoff(team) {
-    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; delete p.heading; });
+    players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; p.energy = 1; delete p.heading; });
     match.throwIn = null;
     match.zone = null;
     ball.z = 0;
@@ -295,8 +310,8 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
-    match, other, holder, stretch, ovalReach, kickReach, spotOf, onPitch, clampToPitch,
+    constants: { MAX_MOVE, MAX_KICK, TIRE, REST, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
+    match, other, holder, stretch, ovalReach, maxMove, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

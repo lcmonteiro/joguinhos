@@ -48,6 +48,7 @@
       fieldLine: v('field-line'),
       fieldLineWidth: n('field-line-width'),
       lineWidth: n('line-width'),
+      energyWidth: n('energy-width'),
       goalLine: v('goal-line'),
       goalNet: v('goal-net'),
       home: { line: v('home-line'), fill: v('home-fill'), number: v('home-number') },
@@ -163,13 +164,34 @@
   function drawPlayer(p) {
     const colors = theme[p.team];
     const r = PLAYER_R;
-    stroke(colors.line);
+    const shape = () => {
+      ctx.beginPath();
+      if (p.keeper) ctx.roundRect(p.x - r, p.y - r, r * 2, r * 2, theme.keeperCorner);
+      else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    };
+    // The outline is his energy: that much of it, clockwise from the top of the
+    // screen, is in the team's line colour and the rest in the inside colour.
     ctx.fillStyle = colors.fill;
-    ctx.beginPath();
-    if (p.keeper) ctx.roundRect(p.x - r, p.y - r, r * 2, r * 2, theme.keeperCorner);
-    else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    shape();
     ctx.fill();
+    stroke(colors.fill, theme.energyWidth);
     ctx.stroke();
+    const energy = p.energy ?? 1;
+    if (energy > 0) {
+      ctx.save();
+      if (energy < 1) {
+        const top = Math.PI; // in pitch space, as the board is drawn rotated
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.arc(p.x, p.y, r * 2, top, top + energy * Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+      }
+      shape();
+      stroke(colors.line, theme.energyWidth);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // A small marker on the rim points the way he is heading; on the keeper it sits
     // outside the square, corners included.
@@ -229,7 +251,7 @@
   function lineup(team) {
     const { dir } = TEAMS[team];
     const own = ownLine(team);
-    const at = (number, dx, dy, keeper = false) => ({ team, number, keeper, r: PLAYER_R, x: own + dir * dx, y: FIELD.cy + dy });
+    const at = (number, dx, dy, keeper = false) => ({ team, number, keeper, energy: 1, r: PLAYER_R, x: own + dir * dx, y: FIELD.cy + dy });
     // Shirt numbers 1 to 5: the keeper is 1, then the two defenders, then the two forwards.
     return [
       at(1, 22, 0, true),

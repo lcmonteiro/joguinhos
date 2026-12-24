@@ -21,7 +21,8 @@
   --field-fill: #fbfaf7;        /* inside the touch lines */
   --field-line: #c8ccd2;        /* touch lines, boxes, circle, spots, corner arcs */
   --field-line-width: 1.5;      /* field lines, in board pixels */
-  --line-width: 2.5;            /* outlines of goals, players and ball */
+  --line-width: 2.5;            /* outlines of goals and ball */
+  --energy-width: 3.5;          /* outline of a player, which shows his energy */
 
   --goal-line: #6b7280;         /* goal frame */
   --goal-net: #dde0e4;          /* thin net lines */
