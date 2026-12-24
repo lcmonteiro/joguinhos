@@ -34,19 +34,23 @@ const look = (page) => page.evaluate(() => ({
   sign: document.querySelector('.board-sign').hidden ? null : document.querySelector('.board-sign strong').textContent,
 }));
 
+/** The goals that change ends and that win, as config.js has them. */
+const goals = (page) => page.evaluate(() => window.FootballConfig.match);
+
 const phase = (page, wanted) => page.waitForFunction((p) => window.Football.match.phase === p, wanted);
 
-test('ends change at 3 goals and the match ends at 6', async () => {
+test('ends change part of the way and the match ends at the winning goal', async () => {
   const page = await site.phone(site.GAME);
   const before = await page.evaluate(() => window.FootballScene.toClient(100, 100));
-  for (let n = 1; n <= 5; n++) {
+  const { CHANGE_ENDS_AT: half, WIN_AT: win } = await goals(page);
+  for (let n = 1; n < win; n++) {
     await scoreFor(page, 'home');
     const at = await look(page);
     assert.strictEqual(at.score.home, n);
-    assert.strictEqual(at.go, n === 3 ? 'Change ends!' : 'Goal!');
-    assert.strictEqual(at.sign, n === 3 ? 'Change ends!' : null);
+    assert.strictEqual(at.go, n === half ? 'Change ends!' : 'Goal!');
+    assert.strictEqual(at.sign, n === half ? 'Change ends!' : null);
     await phase(page, 'plan');
-    assert.strictEqual((await look(page)).turned, n >= 3);
+    assert.strictEqual((await look(page)).turned, n >= half);
   }
   // The board is half a turn round, and a touch still lands where it is drawn.
   const { after: moved, back } = await page.evaluate(() => {
@@ -59,7 +63,7 @@ test('ends change at 3 goals and the match ends at 6', async () => {
 
   await scoreFor(page, 'home');
   await page.waitForTimeout(1200); // longer than the pause after a goal: nothing restarts
-  assert.deepStrictEqual(await look(page), { phase: 'over', score: { home: 6, away: 0 }, turned: true, go: 'Play again', middle: 'You win!', sign: 'You win!' });
+  assert.deepStrictEqual(await look(page), { phase: 'over', score: { home: win, away: 0 }, turned: true, go: 'Play again', middle: 'You win!', sign: 'You win!' });
   await page.click('.go');
   assert.deepStrictEqual(await look(page), { phase: 'plan', score: { home: 0, away: 0 }, turned: false, go: 'Pass first', middle: 'Turn 1', sign: null });
 });
@@ -74,13 +78,14 @@ test('online both phones change ends and either can ask to play again', async ()
   await befriend(a, idA, b, idB);
   await playWithFriend(a, b);
 
-  for (let n = 1; n <= 6; n++) {
+  const { CHANGE_ENDS_AT: half, WIN_AT: win } = await goals(a);
+  for (let n = 1; n <= win; n++) {
     await scoreFor(a, 'away');
-    await b.waitForFunction((goals) => window.Football.match.score.away === goals, n);
-    if (n < 6) {
+    await b.waitForFunction((score) => window.Football.match.score.away === score, n);
+    if (n < win) {
       for (const page of [a, b]) {
         await phase(page, 'plan');
-        await page.waitForFunction((t) => window.FootballScene.isTurned() === t, n >= 3);
+        await page.waitForFunction((t) => window.FootballScene.isTurned() === t, n >= half);
       }
     }
   }

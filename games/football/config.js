@@ -20,8 +20,8 @@ window.FootballConfig = {
 
   // The match.
   match: {
-    CHANGE_ENDS_AT: 3,   // goals one team needs for both teams to change ends
-    WIN_AT: 6,           // goals that win the match and end it
+    CHANGE_ENDS_AT: 2,   // goals one team needs for both teams to change ends
+    WIN_AT: 4,           // goals that win the match and end it
   },
 
   // Time.
