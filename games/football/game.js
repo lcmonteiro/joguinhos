@@ -67,6 +67,16 @@
     drawScene();
   }
 
+  // --- Ends -----------------------------------------------------------------
+
+  // When the teams change ends the board is drawn, and touched, half a turn
+  // round. Nothing moves in pitch space, so the match itself carries on the same.
+  let turned = false;
+  const setTurned = (on) => { turned = on; };
+  const isTurned = () => turned;
+  /** A point of the pitch seen from the other end (when the board is turned). */
+  const seen = (x, y) => (turned ? { x: WIDTH - x, y: HEIGHT - y } : { x, y });
+
   // --- Drawing --------------------------------------------------------------
 
   function stroke(color, width = theme.lineWidth) {
@@ -175,7 +185,7 @@
     if (energy > 0) {
       ctx.save();
       if (energy < 1) {
-        const top = Math.PI; // in pitch space, as the board is drawn rotated
+        const top = turned ? 0 : Math.PI; // in pitch space, as the board is drawn rotated
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.arc(p.x, p.y, r * 2, top, top + energy * Math.PI * 2);
@@ -212,7 +222,7 @@
   function drawNumber(number, x, y, color) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(-Math.PI / 2);
+    ctx.rotate(turned ? Math.PI / 2 : -Math.PI / 2);
     ctx.fillStyle = color;
     ctx.font = `700 ${theme.numberSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
@@ -232,7 +242,7 @@
       dot(b.x, b.y, BALL_R * Math.max(0.6, 1 - z / 150), theme.ball.line);
       ctx.globalAlpha = 1;
     }
-    const x = b.x - z * 0.7; // up the screen: the board is drawn rotated
+    const x = b.x + z * (turned ? 0.7 : -0.7); // up the screen: the board is drawn rotated
     const r = BALL_R * (1 + z / 80);
     stroke(theme.ball.line);
     ctx.fillStyle = theme.ball.fill;
@@ -270,19 +280,24 @@
     const r = canvas.getBoundingClientRect();
     const sx = ((clientX - r.left) / r.width) * HEIGHT;
     const sy = ((clientY - r.top) / r.height) * WIDTH;
-    return { x: sy, y: HEIGHT - sx }; // the board is drawn rotated 90 degrees
+    return seen(sy, HEIGHT - sx); // the board is drawn rotated 90 degrees
   }
 
   /** Converts pitch coordinates to a pointer position, for tests. */
   function toClient(x, y) {
     const r = canvas.getBoundingClientRect();
-    return { x: r.left + ((HEIGHT - y) / HEIGHT) * r.width, y: r.top + (x / WIDTH) * r.height };
+    const at = seen(x, y);
+    return { x: r.left + ((HEIGHT - at.y) / HEIGHT) * r.width, y: r.top + (at.x / WIDTH) * r.height };
   }
 
   function drawScene() {
     ctx.save();
     ctx.translate(HEIGHT, 0);
     ctx.rotate(Math.PI / 2);
+    if (turned) {
+      ctx.translate(WIDTH, HEIGHT);
+      ctx.rotate(Math.PI);
+    }
     drawField();
     drawGoal(-1);
     drawGoal(1);
@@ -302,6 +317,6 @@
   window.FootballScene = {
     WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, TEAMS, ownLine, headingOf,
     canvas, ctx, scene, circle, drawField, drawGoal, drawPlayer, drawBall, drawNumber, drawScene,
-    readTheme, setTheme, theme: () => theme, hooks, toPitch, toClient,
+    readTheme, setTheme, theme: () => theme, hooks, toPitch, toClient, setTurned, isTurned,
   };
 })();

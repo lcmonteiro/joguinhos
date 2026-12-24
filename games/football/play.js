@@ -61,10 +61,12 @@
   function goal(team) {
     match.score[team] += 1;
     match.run = null;
-    match.phase = 'goal';
+    const won = Boolean(F.winner());
+    match.phase = won ? 'over' : 'goal';
     controls.update();
     controls.showScorer(team);
     sync.sendState(team);
+    if (won) return;             // the match ends here, until somebody asks to play again
     resumeAfter(GOAL_PAUSE, () => {
       F.kickoff(F.other(team));
       controls.showScorer(null);
@@ -117,7 +119,19 @@
     requestAnimationFrame(frame);
   }
 
+  /** After a match has ended: a new one. Online the host starts it, whoever asks. */
+  function again() {
+    if (match.phase !== 'over' || match.locked) return false;
+    if (match.online?.role === 'guest') { match.online.send({ t: 'again' }); return true; }
+    reset();
+    controls.update();
+    S.drawScene();
+    sync.sendState();
+    return true;
+  }
+
   function go() {
+    if (match.phase === 'over') return again();
     if (match.phase !== 'plan' || match.locked || F.passMissing()) return false;
     // Online both players plan, press Go, and the turn starts when both have.
     if (match.online) { sync.ready(); return true; }
@@ -149,7 +163,7 @@
     F.kickoff('home');
   }
 
-  F.flow = { go, startRun, animate, reset };
+  F.flow = { go, again, startRun, animate, reset };
 
   // --- Start ----------------------------------------------------------------
 

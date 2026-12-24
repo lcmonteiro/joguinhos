@@ -18,6 +18,12 @@ window.FootballConfig = {
     BALL_R: 7,
   },
 
+  // The match.
+  match: {
+    CHANGE_ENDS_AT: 3,   // goals one team needs for both teams to change ends
+    WIN_AT: 6,           // goals that win the match and end it
+  },
+
   // Time.
   time: {
     TURN_SECONDS: 1.4,   // how long the moves of a turn take to play out

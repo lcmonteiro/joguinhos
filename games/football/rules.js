@@ -16,6 +16,7 @@
   const { BACK_OFF, THROW_AHEAD, MIN_PASS } = window.FootballConfig.restart;
   const { BOX, BAR } = window.FootballConfig.board;
   const { REACH_Z } = window.FootballConfig.air;
+  const { CHANGE_ENDS_AT, WIN_AT } = window.FootballConfig.match;
   // A player sees, runs, passes and shoots best forwards. So his reach is not a circle
   // but an oval with him at one of its two focus points, the long side the way he faces.
   // Distances are given for straight ahead; with OVAL at 0.35 he reaches 0.65 of them
@@ -28,7 +29,7 @@
   const spotOf = (p) => kickoffSpots[players.indexOf(p)];
 
   const match = {
-    phase: 'plan',               // 'plan' | 'run' | 'goal'
+    phase: 'plan',               // 'plan' | 'run' | 'goal' | 'out' | 'over'
     turn: 1,                     // which turn of the match is being planned
     score: { home: 0, away: 0 },
     plans: new Map(),            // player -> { x, y }
@@ -47,6 +48,13 @@
   };
 
   const other = (team) => (team === 'home' ? 'away' : 'home');
+
+  // --- The score ------------------------------------------------------------
+
+  /** Whether a team has scored enough for both to have changed ends. */
+  const endsChanged = () => Math.max(match.score.home, match.score.away) >= CHANGE_ENDS_AT;
+  /** The team that has won the match, if any. */
+  const winner = () => ['home', 'away'].find((team) => match.score[team] >= WIN_AT) || null;
 
   // --- Who has the ball -----------------------------------------------------
 
@@ -235,6 +243,7 @@
 
   function kickoff(team) {
     players.forEach((p, i) => { p.x = kickoffSpots[i].x; p.y = kickoffSpots[i].y; p.energy = 1; delete p.heading; });
+    S.setTurned(endsChanged());
     match.throwIn = null;
     match.zone = null;
     ball.z = 0;
@@ -313,7 +322,7 @@
 
   window.Football = {
     constants: { MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
-    match, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
+    match, other, endsChanged, winner, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

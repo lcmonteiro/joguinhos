@@ -3,6 +3,7 @@
   // pressing Go is handed to play.js.
   const F = window.Football;
 
+  const S = window.FootballScene;
   const container = document.getElementById('game');
   const bar = document.createElement('div');
   bar.className = 'board-controls';
@@ -43,7 +44,9 @@
       side.querySelector('.n').textContent = score[team];
       side.classList.toggle('has-ball', owner === team);
     }
-    bar.querySelector('.turn').textContent = `Turn ${turn}`;
+    const over = phase === 'over';
+    const result = !over ? '' : F.winner() === me ? 'You win!' : online ? 'You lose' : 'CPU wins';
+    bar.querySelector('.turn').textContent = over ? result : `Turn ${turn}`;
     bar.querySelector(`.team.${me} .name`).textContent = 'You';
     bar.querySelector(`.team.${F.other(me)} .name`).textContent = !online ? 'CPU'
       : friendReady ? 'Ready ✓' : friendName || 'Friend';
@@ -53,6 +56,7 @@
       : offline ? 'Connection lost. Reconnecting…'
       : phase === 'run' ? 'Playing the turn…'
       : phase === 'goal' ? 'Goal!'
+      : over ? 'Full time'
       : phase === 'out' ? 'Out!'
       : locked ? 'Waiting for your friend…'
       : friendReady ? 'Your friend is ready. Press Go!'
@@ -60,12 +64,15 @@
 
     const planning = phase === 'plan';
     const needsPass = planning && !locked && F.passMissing();
-    goButton.disabled = !planning || locked || needsPass;
+    goButton.disabled = over ? locked : !planning || locked || needsPass;
     goButton.classList.toggle('ready', planning && !locked && !needsPass && moves > 0);
     goButton.classList.toggle('goal', phase === 'goal');
     goButton.classList.toggle('running', phase === 'run' || phase === 'out');
     goButton.classList.toggle('waiting', planning && (locked || needsPass));
-    const label = phase === 'run' ? 'Playing' : phase === 'goal' ? 'Goal!' : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
+    // The board is only turned at the kick-off, so until then the change is still to come.
+    const changing = phase === 'goal' && F.endsChanged() && !S.isTurned();
+    const label = over ? (offline ? 'Rejoining…' : 'Play again')
+      : phase === 'run' ? 'Playing' : phase === 'goal' ? (changing ? 'Change ends!' : 'Goal!') : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
     goButton.querySelector('.label').textContent = label;
     const badge = goButton.querySelector('.badge');
     badge.hidden = !goButton.classList.contains('ready');

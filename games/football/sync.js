@@ -109,6 +109,8 @@
       hostHold = false;
       match.selected = null;
     }
+    // After a goal the teams only change ends at the kick-off.
+    if (msg.phase !== 'goal') S.setTurned(F.endsChanged());
     F.controls.showScorer(msg.scorer);
     F.controls.update();
     S.drawScene();
@@ -132,6 +134,8 @@
       hostHold = false;
       F.flow.startRun();
       F.flow.animate();
+    } else if (msg.t === 'again' && role === 'host') {
+      F.flow.again();
     } else if (msg.t === 'state' && role === 'guest') {
       applyState(msg);
     }

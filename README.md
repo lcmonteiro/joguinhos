@@ -73,7 +73,7 @@ The launcher and every game have a ☀️/🌙 button that switches between ligh
 
 ## Football
 
-You are blue (top) and attack the bottom goal. Each turn has two parts:
+You are blue and start at the top, attacking the bottom goal. When one team reaches 3 goals both **change ends**, and the first to 6 **wins**, which ends the match (**Play again** starts a new one). Both numbers are `CHANGE_ENDS_AT` and `WIN_AT` in `config.js`. Each turn has two parts:
 
 1. **Plan.** Drag one of your players to where he should go. A dashed line shows the route, and while you drag an oval shows how far he can get in one turn: furthest the way his arrow points, less to the sides and least behind him. Passes and shots follow the same oval, and the ball draws him further and harder when it is in front of him. If your team has the ball, drag the ball in the same way to plan a pass or a shot. Drag a planned spot to change it, and touch the player (or ball) where it is now to cancel.
 2. **Go.** Press **Go ▶** and all moves, yours and the computer's, play out at the same time. Players that are not given a move stay where they are.
