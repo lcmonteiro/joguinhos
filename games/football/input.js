@@ -37,8 +37,8 @@
   }
 
   // Touch areas are a little larger than the drawings, for fingers.
-  const PLAYER_TOUCH = R + 10;
-  const BALL_TOUCH = B + 11;
+  const PLAYER_TOUCH = R + window.FootballConfig.touch.PLAYER_EXTRA;
+  const BALL_TOUCH = B + window.FootballConfig.touch.BALL_EXTRA;
 
   /** The element of yours under a point: the ball (when you have it) or one of your players. */
   function pick(pt) {

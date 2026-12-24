@@ -58,7 +58,7 @@
       const to = F.match.plans.get(p);
       if (!to || p === keeper || p === nearest || p.energy >= settings.tired) continue;
       // Half, and never so far that he would not get energy back.
-      const half = Math.min(0.5 * F.maxMove(p) * F.stretch(p, to.x, to.y), F.constants.NEUTRAL * F.constants.MAX_MOVE);
+      const half = Math.min(settings.tiredRun * F.maxMove(p) * F.stretch(p, to.x, to.y), F.constants.NEUTRAL * F.constants.MAX_MOVE);
       const length = dist(p, to);
       if (length > half) F.setPlayerPlan(p, lerp(p.x, to.x, half / length), lerp(p.y, to.y, half / length));
     }

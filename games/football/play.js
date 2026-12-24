@@ -14,9 +14,8 @@
   const S = window.FootballScene;
   const match = F.match;
   const { turn: Turn, controls, sync } = F;
+  const { GOAL_PAUSE, OUT_PAUSE } = window.FootballConfig.time;
 
-  const GOAL_PAUSE = 900;        // ms before the restart after a goal
-  const OUT_PAUSE = 700;         // and after the ball goes out
   let pauseTimer;                // the restart waiting for that pause to end
 
   function startRun() {

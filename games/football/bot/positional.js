@@ -5,17 +5,7 @@
   const { keep, pressAndMark, spreadOut, onBall, kickOff, shoot, passForward, passUnderPressure, passAnywhere, clear, carry } = F.botRules;
 
   F.bots.add('positional', {
-    settings: {
-      shootFrom: 330,            // how far from the goal line it shoots
-      wing: 65,                  // how far in from the side line a wide player stands
-      free: 55,                  // a team-mate with no opponent this close is free
-      pressed: 90,               // an opponent this close to the ball is pressing
-      zone: 190,                 // how far from the middle of his zone a defender goes to mark
-      mark: 34,                  // how close he stands to the opponent he marks
-      behind: 130,               // an opponent this far behind the ball is left alone
-      keeperOut: 90,             // the keeper may go for a ball this close
-      tired: 0.6,                // with less energy than this, a player off the ball runs less
-    },
+    settings: { ...window.FootballConfig.cpu },     // the values are in ../config.js
     // The first that fits the turn is played. The runs come before the ball, so a
     // pass can be played into the space ahead of one.
     scenarios: [

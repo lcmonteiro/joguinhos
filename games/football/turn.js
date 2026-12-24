@@ -8,11 +8,10 @@
   const { FIELD, GOAL_HALF, BALL_R: B, scene, headingOf } = S;
   const { players, ball } = scene;
   const { GAP, CONTACT, MAX_KICK } = F.constants;
+  const { TURN_SECONDS, TICK } = window.FootballConfig.time;
+  const { TURN_RATE } = window.FootballConfig.run;
+  const { BAR } = window.FootballConfig.board;
 
-  const TURN_SECONDS = 1.4;      // how long the moves take to play out
-  const TICK = 1 / 120;          // fixed simulation step, so every screen plays a turn the same way
-  const TURN_RATE = 14;          // how fast a player turns (radians per second)
-  const BAR = 30;                // a ball higher than this goes over a goal, not into it
 
   // How far along a pass or shot is at u (0..1) of the turn. It leaves the foot at
   // full speed and slows to a stop: its speed is the parabola 1.5 * (1 - u * u),

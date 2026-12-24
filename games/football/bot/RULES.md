@@ -39,7 +39,7 @@ Running more than half the longest run there is (straight ahead, at full energy)
 
 | File | What it has |
 |---|---|
-| `positional.js` | The "positional" bot: its values (distances) and which rules each scenario uses |
+| `positional.js` | The "positional" bot: which rules each scenario uses (its values are in `../config.js`) |
 | `attack.js` | Rules with the ball |
 | `defend.js` | Rules without the ball, and for the keeper |
 | `tools.js` | Helpers to read the pitch (free space, passing lanes) |
@@ -47,7 +47,7 @@ Running more than half the longest run there is (straight ahead, at full energy)
 
 ## How to change it
 
-**Change a value** (for example, shoot from closer): `settings` in `positional.js`.
+**Change a value** (for example, shoot from closer): `cpu` in `../config.js`.
 
 **New rule:** a function that takes the turn (`turn`: `owner`, `ours`, `keeper`, `field`, `settings`) and writes plans with `setPlayerPlan` or `setBallPlan`. Then add it to the `rules` list of a scenario. A rule for the player on the ball returns `true` when it has decided, and goes into `onBall(...)`, in order of preference.
 

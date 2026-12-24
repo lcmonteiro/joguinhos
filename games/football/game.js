@@ -7,19 +7,14 @@
   // file only knows shapes and positions.
   const { createCanvas } = window.Engine;
 
-  // The pitch is laid out lengthwise (800 x 520) and drawn rotated 90 degrees,
-  // so the canvas is portrait with the goals at the top and bottom.
-  const WIDTH = 800; // pitch length
-  const HEIGHT = 520; // pitch width
+  // The pitch is laid out lengthwise and drawn rotated 90 degrees, so the canvas
+  // is portrait with the goals at the top and bottom. Sizes are in config.js.
+  const { WIDTH, HEIGHT, MARGIN_END, MARGIN_SIDE, GOAL_HALF, GOAL_DEPTH, BOX, PLAYER_R, BALL_R } = window.FootballConfig.board;
 
   // Pitch rectangle (the lines). Goals sit outside it on the left and right.
-  const FIELD = { left: 34, right: 766, top: 8, bottom: 512 };
+  const FIELD = { left: MARGIN_END, right: WIDTH - MARGIN_END, top: MARGIN_SIDE, bottom: HEIGHT - MARGIN_SIDE };
   FIELD.cx = (FIELD.left + FIELD.right) / 2;
   FIELD.cy = (FIELD.top + FIELD.bottom) / 2;
-  const GOAL_HALF = 60; // half the goal mouth height
-  const GOAL_DEPTH = 28;
-  const PLAYER_R = 14;
-  const BALL_R = 7;
 
   // Home attacks to the right (+1), away attacks to the left (-1) in pitch space.
   const TEAMS = { home: { dir: 1 }, away: { dir: -1 } };
@@ -108,8 +103,8 @@
 
     for (const side of [-1, 1]) {
       const x = side < 0 ? left : right;
-      const boxW = 110;
-      const boxH = 220;
+      const boxW = BOX;
+      const boxH = BOX * 2;
       const smallW = 40;
       const smallH = 120;
       ctx.strokeRect(side < 0 ? x : x - boxW, cy - boxH / 2, boxW, boxH);
