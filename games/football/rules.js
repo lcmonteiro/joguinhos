@@ -18,6 +18,9 @@
   const NEUTRAL = 0.5;           // the run that neither tires nor rests, as a part of MAX_MOVE (between 0 and 1)
   const TIRE = 0.2;              // energy lost by running MAX_MOVE
   const REST = 0.2;              // energy won by standing still
+  // It also shortens how far he can send the ball, but less: in a straight line from all
+  // of MAX_KICK when fresh down to KICK_EMPTY of it with no energy (80% at half).
+  const KICK_EMPTY = 0.6;
   const GAP = 1;                 // space kept between two players that meet
   const CONTACT = R + B;         // distance at which the ball touches a player
   const POSSESS = CONTACT + 7;   // further than this from a dribbler's feet the ball is loose
@@ -83,6 +86,8 @@
   }
   /** The furthest p can run straight ahead, with the energy he has. */
   const maxMove = (p) => MAX_MOVE * p.energy;
+  /** The furthest p can send the ball straight ahead, with the energy he has. */
+  const maxKick = (p) => MAX_KICK * (KICK_EMPTY + (1 - KICK_EMPTY) * p.energy);
 
   /**
    * p's energy after a turn in which he runs to `plan` (nowhere when there is none).
@@ -99,7 +104,7 @@
   /** How far the ball can be sent towards (x, y): the oval of whoever has it, around the ball. */
   function kickReach(x, y) {
     const p = holder();
-    return p ? MAX_KICK * stretch(p, x, y, ball) : MAX_KICK;
+    return p ? maxKick(p) * stretch(p, x, y, ball) : MAX_KICK;
   }
 
   /** Whether (x, y) is inside the lines, at least `margin` away from them. */
@@ -315,8 +320,8 @@
   }
 
   window.Football = {
-    constants: { MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
-    match, other, holder, stretch, ovalReach, maxMove, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
+    constants: { MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF },
+    match, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
   };
 })();

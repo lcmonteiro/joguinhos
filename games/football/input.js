@@ -176,7 +176,7 @@
     if (selected) {
       const from = pieceOf(selected);
       const who = selected === 'ball' ? F.holder() : selected;
-      const base = selected === 'ball' ? MAX_KICK : F.maxMove(selected);
+      const base = selected !== 'ball' ? F.maxMove(selected) : who ? F.maxKick(who) : MAX_KICK;
       ctx.save();
       ctx.beginPath();
       ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);

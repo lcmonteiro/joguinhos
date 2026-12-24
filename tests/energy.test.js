@@ -32,6 +32,22 @@ describe('energy', { timeout: 120000 }, () => {
     assert.deepEqual(result, { full: 150, sprint: 0.8, half: 1, side: 0.94, tired: 75, rest: 0.7, jog: 0.6, allOut: 0.5, empty: 0, recover: 0.2, fresh: 1 });
   });
 
+  it('shortens passes and shots less than runs', async () => {
+    const page = await site.phone(site.GAME);
+    const result = await page.evaluate(() => {
+      const F = window.Football;
+      const { ball } = window.FootballScene.scene;
+      const p = F.holder();
+      // Straight ahead of him.
+      const reach = (energy) => {
+        p.energy = energy;
+        return Math.round(F.kickReach(ball.x + Math.cos(p.heading) * 100, ball.y + Math.sin(p.heading) * 100));
+      };
+      return [reach(1), reach(0.5), reach(0)];
+    });
+    assert.deepEqual(result, [300, 240, 180]);
+  });
+
   it('is the same on both phones of an online match', async () => {
     const [a, b] = [await site.phone(site.GAME), await site.phone(site.GAME)];
     const [idA, idB] = [await h.setNick(a, 'Ana'), await h.setNick(b, 'Bia')];
