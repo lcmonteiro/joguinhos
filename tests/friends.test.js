@@ -59,6 +59,41 @@ describe('friends', { timeout: 600000 }, () => {
     await a.waitForSelector(`${FRIENDS} li.offline`);
   });
 
+  it('connects the tab in use, when there are several', async () => {
+    const { a, b } = await pair();
+    const second = await b.context().newPage();
+    await second.goto(site.HOME);
+    await h.openFriends(second);
+    await second.waitForSelector(`${FRIENDS} li.online`);
+    await h.openFriends(a);
+    await a.waitForSelector(`${FRIENDS} li.online`);
+    await b.waitForSelector(`${FRIENDS} .notice:text-is("Friends are open in another tab.")`, { state: 'attached' });
+    // Both in view: the one left alone does not take it back by itself.
+    await second.waitForTimeout(8000);
+    assert.equal(await b.locator(`${FRIENDS} li.online`).count(), 0);
+    assert.equal(await second.locator(`${FRIENDS} li.online`).count(), 1);
+    // Touching it does.
+    await h.openFriends(b);
+    await b.waitForSelector(`${FRIENDS} li.online`);
+    await second.waitForSelector('text=Friends are open in another tab.');
+    // And it passes on when that one closes.
+    await b.close();
+    await second.waitForSelector(`${FRIENDS} li.online`);
+  });
+
+  it('keeps a match going when another tab takes over', async () => {
+    const { a, b } = await pair(site.GAME, site.GAME);
+    await h.closeDialogs(b);
+    await h.playWithFriend(a, b);
+    const second = await b.context().newPage();
+    await second.goto(site.HOME);
+    await h.openFriends(second);
+    await second.waitForSelector(`${FRIENDS} li.online`);
+    await second.waitForTimeout(5000);
+    await h.online(a, 'connected');
+    await h.online(b, 'connected');
+  });
+
   it('lets a request to play be rejected or cancelled', async () => {
     const { a, b } = await pair(site.GAME);
     await h.closeDialogs(b);
