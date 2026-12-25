@@ -79,7 +79,7 @@ describe('online match', { timeout: 600000 }, () => {
       const [leaver, stayer] = who === 'host' ? [host, guest] : [guest, host];
       const board = (page) => page.evaluate(() => JSON.stringify([window.FootballScene.scene.ball, window.FootballScene.scene.players.map((p) => [p.x, p.y])]));
       const before = await board(leaver);
-      await leaver.click('text=← All games');
+      await leaver.click('text=All games');
       await h.online(stayer, 'reconnecting');
       await leaver.goto(site.GAME);
       await turn(leaver, 2);
