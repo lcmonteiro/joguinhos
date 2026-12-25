@@ -25,6 +25,23 @@
   // How often to talk, and how long to wait for things (ms).
   const timing = { beat: 3000, silent: 10000, dial: 10000, answer: 45000 };
 
+  // --- Reaching the other phone ---------------------------------------------
+
+  // Two phones often cannot connect directly (mobile data and home Wi-Fi, for
+  // one), and then everything goes through a relay (TURN). This one is
+  // ExpressTURN's free plan. The site has no server, so its password can only be
+  // here, in the open: if somebody else uses it up, change it at expressturn.com.
+  const RELAY = 'turn:free.expressturn.com:3478';
+  const ICE = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: [`${RELAY}?transport=udp`, `${RELAY}?transport=tcp`], username: '000000002113599062', credential: 'gUu7AN0dtqLMYu5GqF3sQxWFubQ=' },
+    ],
+    sdpSemantics: 'unified-plan',
+  };
+  /** A PeerJS peer under `id`, or under one the broker picks. */
+  const newPeer = (id) => new window.Peer(id, { config: ICE });
+
   // --- Saved on this device -------------------------------------------------
 
   const KEY = { profile: 'joguinhos:profile', friends: 'joguinhos:friends', requests: 'joguinhos:requests', ignored: 'joguinhos:ignored', keys: 'joguinhos:keys' };
@@ -130,6 +147,7 @@
   const links = new Map();  // friend code -> Set of connections, {c, heard, since, nonce, verified}
   const seen = new Map();   // friend code -> {at, playing, waiting, stranger}
   const dialled = new Map();
+  const unreachable = new Set(); // friend codes whose page answered, but no connection could be made
 
   const linksOf = (id) => links.get(id) || links.set(id, new Set()).get(id);
   const isOnline = (id) => Date.now() - (seen.get(id)?.at || 0) < timing.silent;
@@ -143,6 +161,16 @@
   }
 
   const hello = () => ({ t: 'hello', nick: profile.nick, playing: game?.title || '' });
+
+  /** Notes whether the other page has answered a connection that is not open yet. */
+  function noteAnswer(link) {
+    if (!link.opened && link.c.peerConnection?.remoteDescription) link.answered = true;
+  }
+
+  /** A connection is over. One that was answered but never opened is blocked by a network. */
+  function ended(id, link) {
+    if (!link.opened && link.answered) unreachable.add(id);
+  }
 
   /** Drops every connection to a friend; beat() calls them again. */
   function hangUp(id) {
@@ -170,8 +198,10 @@
     const id = c.peer.slice(PREFIX.length);
     const link = { c, heard: 0, since: Date.now() };
     linksOf(id).add(link);
-    const drop = () => links.get(id)?.delete(link);
+    const drop = () => { if (links.get(id)?.delete(link)) ended(id, link); };
     c.on('open', () => {
+      link.opened = true;
+      unreachable.delete(id);
       link.heard = Date.now();
       if (friend(id)) greet(id, link);
     });
@@ -262,7 +292,7 @@
     loading = true;
     try { await loadPeer(); } catch (e) { return; } finally { loading = false; }
     if (peer && !peer.destroyed) return;
-    const mine = new window.Peer(PREFIX + profile.id);
+    const mine = newPeer(PREFIX + profile.id);
     peer = mine;
     mine.on('open', () => { if (peer === mine) { listed = 'yes'; beat(); render(); } });
     mine.on('connection', (c) => {
@@ -273,6 +303,11 @@
       if (peer !== mine) return;
       // Another tab (or the page just left) still holds the code: beat() tries again.
       if (err.type === 'unavailable-id') { listed = 'taken'; mine.destroy(); render(); }
+      // The broker has no page under that code: the friend is away, not blocked.
+      if (err.type === 'peer-unavailable') {
+        unreachable.delete(String(err.message).split(PREFIX)[1]);
+        render();
+      }
     });
   }
 
@@ -281,10 +316,11 @@
     if (!profile) return;
     connect();
     const now = Date.now();
-    for (const set of links.values()) {
+    for (const [id, set] of links) {
       for (const link of set) {
+        noteAnswer(link);
         const dead = link.c.open ? now - link.heard > timing.silent : now - link.since > timing.dial;
-        if (dead) { set.delete(link); try { link.c.close(); } catch (e) { /* already closed */ } }
+        if (dead) { set.delete(link); ended(id, link); try { link.c.close(); } catch (e) { /* already closed */ } }
       }
     }
     for (const { id } of friends) {
@@ -539,7 +575,8 @@
       return {
         f, on,
         status: on ? (s.playing ? `Online · ${s.playing}` : 'Online') : s?.waiting ? 'Has not added you yet'
-          : s?.stranger ? 'Not recognised. If it is them, you both remove and add each other.' : 'Offline',
+          : s?.stranger ? 'Not recognised. If it is them, you both remove and add each other.'
+            : unreachable.has(f.id) ? 'Cannot connect from this network. Try another Wi-Fi.' : 'Offline',
         play: on && !!game && !busy && !outgoing,
       };
     }).sort((a, b) => b.on - a.on || nameOf(a.f).localeCompare(nameOf(b.f)));
@@ -627,7 +664,7 @@
 
   window.Friends = {
     setGame, timing, mount, arrange, open,
-    loadPeer, randomCode, // for a game's own connection
+    loadPeer, newPeer, randomCode, // for a game's own connection
     close: () => dialog.close(),
     get isOpen() { return dialog.open; },
     get nick() { return profile?.nick || ''; },

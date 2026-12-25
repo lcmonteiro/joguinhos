@@ -93,6 +93,30 @@ describe('friends', { timeout: 600000 }, () => {
     });
   }
 
+  it('says when a friend is there but the networks cannot connect', async () => {
+    // Only a relay is allowed, and the tests have none.
+    const phone = async () => {
+      const page = await site.phone();
+      await page.context().addInitScript(() => {
+        window.RTCPeerConnection = class extends window.RTCPeerConnection {
+          constructor(config) { super({ ...config, iceTransportPolicy: 'relay' }); }
+        };
+      });
+      await page.reload();
+      return page;
+    };
+    const a = await phone();
+    const b = await phone();
+    const idA = await h.setNick(a, 'Ana');
+    const idB = await h.setNick(b, 'Rui');
+    await h.typeFriendCode(a, idB);
+    await h.typeFriendCode(b, idA);
+    for (const page of [a, b]) await page.waitForSelector('text=Cannot connect from this network');
+    // Once they leave, they are only offline.
+    await b.close();
+    await a.waitForSelector(`${FRIENDS} li small:text-is("Offline")`);
+  });
+
   it('does not recognise somebody using a friend code without the key', async () => {
     const { a, b, idA } = await pair();
     assert.ok((await h.stored(a, 'keys')), 'a key was agreed');

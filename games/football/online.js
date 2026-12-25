@@ -184,7 +184,7 @@
     const [c, p] = [conn, peer];
     conn = null;
     try { c?.close(); p?.destroy(); } catch (e) { /* already closed */ }
-    peer = new window.Peer();
+    peer = friends.newPeer();
     const mine = peer;
     mine.on('open', () => { if (peer === mine) call(); });
     // Not reachable yet: the next try comes from beat().
@@ -197,7 +197,7 @@
   }
 
   function openHostPeer(attempt = 0) {
-    peer = new window.Peer(PREFIX + code);
+    peer = friends.newPeer(PREFIX + code);
     const mine = peer;
     mine.on('open', () => {
       if (peer !== mine || state !== 'hosting') return;
@@ -253,7 +253,7 @@
     token = randomCode() + randomCode();
     show('Connecting…');
     try { await loadPeer(); } catch (e) { return teardown(e.message); }
-    peer = new window.Peer();
+    peer = friends.newPeer();
     const mine = peer;
     mine.on('open', () => {
       if (peer !== mine || state !== 'joining') return;
