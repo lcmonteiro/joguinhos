@@ -103,6 +103,7 @@
     if (!nick) return false;
     profile = { id: profile?.id || randomCode(), nick };
     save(KEY.profile, profile);
+    use();
     connect();
     beat();
     render();
@@ -142,6 +143,52 @@
     save(KEY.requests, requests);
     render();
   }
+
+  // --- One tab at a time ----------------------------------------------------
+
+  // Only one page can listen under the friend code. The one in use takes it (a
+  // Web Lock says which): on being opened, shown, focused or touched, never on a
+  // timer, so two pages in view do not keep taking it from each other. The others
+  // wait, and one of them takes over when it closes. A match has a connection of
+  // its own, and carries on. Without Web Locks, the first page keeps the code.
+  const LOCK = 'joguinhos:friends';
+  let owner = !navigator.locks;
+  let taking = false;
+  let queued = false;
+
+  /** `now` takes the code from whoever has it; otherwise waits for it to be free. */
+  function claim(now) {
+    if (!profile || owner || (now ? taking : queued)) return;
+    if (now) taking = true; else queued = true;
+    const done = () => { if (now) taking = false; else queued = false; };
+    navigator.locks.request(LOCK, now ? { steal: true } : {}, () => {
+      done();
+      owner = true;
+      beat();
+      return new Promise(() => {}); // held until the page goes, or another takes it
+    }).catch(() => {
+      done();
+      release();
+    });
+  }
+
+  /** Another page took over: say goodbye, so that friends call that one. */
+  function release() {
+    owner = false;
+    for (const id of links.keys()) send(id, { t: 'bye' }, true);
+    const old = peer;
+    peer = null;
+    listed = 'no';
+    for (const map of [links, dialled, seen, unreachable]) map.clear();
+    if (outgoing) finish('');
+    closeAsk();
+    setTimeout(() => old?.destroy(), 200); // time for the goodbye to leave
+    claim(false);
+    render();
+  }
+
+  /** The page is being used. */
+  const use = () => { if (!document.hidden) claim(true); };
 
   // --- Connections ----------------------------------------------------------
 
@@ -202,6 +249,7 @@
     const id = c.peer.slice(PREFIX.length);
     const link = { c, heard: 0, since: Date.now() };
     linksOf(id).add(link);
+    const current = () => !!links.get(id)?.has(link);
     const drop = () => { if (links.get(id)?.delete(link)) ended(id, link); };
     c.on('open', () => {
       link.opened = true;
@@ -209,7 +257,7 @@
       link.heard = Date.now();
       if (friend(id)) greet(id, link);
     });
-    c.on('data', (msg) => { link.heard = Date.now(); receive(id, msg, link); });
+    c.on('data', (msg) => { if (!current()) return; link.heard = Date.now(); receive(id, msg, link); });
     c.on('close', drop);
     c.on('error', drop);
   }
@@ -288,24 +336,24 @@
 
   /** Makes sure this page is listed under the friend code. */
   async function connect() {
-    if (!profile || loading) return;
+    if (!profile || loading || !owner) return;
     if (peer && !peer.destroyed) {
       if (peer.disconnected) peer.reconnect();
       return;
     }
     loading = true;
     try { await loadPeer(); } catch (e) { return; } finally { loading = false; }
-    if (peer && !peer.destroyed) return;
+    if (!owner || (peer && !peer.destroyed)) return;
     const mine = newPeer(PREFIX + profile.id);
     peer = mine;
     mine.on('open', () => { if (peer === mine) { listed = 'yes'; beat(); render(); } });
     mine.on('connection', (c) => {
       if (peer === mine && c.peer.startsWith(PREFIX) && CODE.test(c.peer.slice(PREFIX.length))) attach(c);
     });
-    mine.on('disconnected', () => { if (peer === mine) { listed = 'no'; render(); } });
+    mine.on('disconnected', () => { if (peer === mine && listed !== 'taken') { listed = 'no'; render(); } });
     mine.on('error', (err) => {
       if (peer !== mine) return;
-      // Another tab (or the page just left) still holds the code: beat() tries again.
+      // Another browser window (or the page just left) still holds the code: beat() tries again.
       if (err.type === 'unavailable-id') { listed = 'taken'; mine.destroy(); render(); }
       // The broker has no page under that code: the friend is away, not blocked.
       if (err.type === 'peer-unavailable') {
@@ -318,6 +366,7 @@
   /** Runs every few seconds: stay listed, call missing friends, say hello. */
   function beat() {
     if (!profile) return;
+    claim(false);
     connect();
     const now = Date.now();
     for (const [id, set] of links) {
@@ -567,7 +616,7 @@
     if (!profile) return;
     $('.my-code b').textContent = profile.id;
     const status = outgoing ? `Asking ${nameOf(friend(outgoing.to) || { id: outgoing.to })} to play…`
-      : listed === 'taken' ? 'Friends are open in another tab.' : notice;
+      : listed === 'taken' || !owner ? 'Friends are open in another tab.' : notice;
     $('.notice').textContent = status;
     $('.notice').hidden = !status;
     $('.cancel').hidden = !outgoing;
@@ -661,10 +710,14 @@
   // Back from another app: don't count the time away as silence, and check at once.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
+    use();
     for (const set of links.values()) for (const link of set) link.heard = Date.now();
     dialled.clear();
     beat();
   });
+
+  window.addEventListener('focus', use);
+  document.addEventListener('pointerdown', use, true);
 
   window.Friends = {
     setGame, timing, mount, arrange, open,
@@ -685,6 +738,7 @@
   }
 
   render();
+  use();
   beat();
   setInterval(beat, timing.beat);
 })();

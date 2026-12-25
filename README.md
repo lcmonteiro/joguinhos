@@ -57,7 +57,7 @@ games/
 
 Every page has a **Friends** button (`shared/friends.js`). In a game that can be played online it is the one menu for everything online: friends, and the match while one is on. Pick a nickname there, then send your invite link or type a friend's 8-character code. Friendship goes both ways: somebody who adds you shows up as a request until you add them too.
 
-A friend is **Online** while they have any page of the site open (there are no notifications when it is closed). In a game that supports it, online friends have a **Play** button: the other one gets a request to accept or reject, and accepting opens the match.
+A friend is **Online** while they have any page of the site open (there are no notifications when it is closed). With several tabs open, the one in use is the connected one. In a game that supports it, online friends have a **Play** button: the other one gets a request to accept or reject, and accepting opens the match.
 
 A friend code is not secret, so friends also share a long secret key, made the first time they are connected; on every later meeting each side proves it has it before showing as online.
 
