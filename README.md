@@ -63,7 +63,7 @@ A friend code is not secret, so friends also share a long secret key, made the f
 
 The nickname, code, keys and friends are kept in the browser (`localStorage`), so clearing its data loses them. PeerJS's free broker carries the first handshake. It does not reserve codes: while you are offline, somebody who knows your code could use it.
 
-To support requests in a new game, load `shared/friends.js` and call `Friends.setGame({ id, title, busy(), host(), join(code), cancel() })`, where `host()` resolves with a match code (see `games/football/online.js`). `Friends.loadPeer()` and `Friends.randomCode(length)` load PeerJS and make codes for the game's own connection.
+To support requests in a new game, load `shared/friends.js` and call `Friends.setGame({ id, title, busy(), host(), join(code), cancel() })`, where `host()` resolves with a match code (see `games/football/online.js`). `Friends.loadPeer()`, `Friends.newPeer(id)` and `Friends.randomCode(length)` load PeerJS, make a peer that uses the relay, and make codes for the game's own connection.
 
 ## Light and dark mode
 
@@ -122,4 +122,4 @@ Plain scripts loaded in this order from `games/football/index.html`; they share 
 
 ## Online play (football)
 
-Online matches are between friends: ask an online friend with **Play**, and they accept or reject. `games/football/online.js` then connects the two phones over WebRTC with [PeerJS](https://peerjs.com) (vendored in `shared/vendor/`, MIT): the one who asked hosts the match under a throwaway code, which nobody sees, and plays blue. PeerJS's free public broker is used only for the first handshake; moves then go phone to phone. The host runs the match and sends the result after each turn. PeerJS also supplies a free TURN relay for networks that block direct links. If the link drops mid-match, both phones keep the match and try to reconnect for about a minute; losing only the matchmaking service does not interrupt it.
+Online matches are between friends: ask an online friend with **Play**, and they accept or reject. `games/football/online.js` then connects the two phones over WebRTC with [PeerJS](https://peerjs.com) (vendored in `shared/vendor/`, MIT): the one who asked hosts the match under a throwaway code, which nobody sees, and plays blue. PeerJS's free public broker is used only for the first handshake; moves then go phone to phone. The host runs the match and sends the result after each turn. Networks that block direct links go through [ExpressTURN](https://www.expressturn.com)'s free relay (1000 GB a month, port 3478 only). Its username and password are in `shared/friends.js`, visible to anyone, since the site has no server to hide them. If the link drops mid-match, both phones keep the match and try to reconnect for about a minute; losing only the matchmaking service does not interrupt it.

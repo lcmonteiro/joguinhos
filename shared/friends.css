@@ -90,7 +90,8 @@
 .friends-dialog li { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.4rem 0.4rem 0.8rem; border-radius: 0.9rem; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .friends-dialog li .dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: color-mix(in srgb, var(--text) 25%, transparent); }
 .friends-dialog li.online .dot { background: #22c55e; }
-.friends-dialog li.request .dot { background: var(--accent); }
+/* A ring, not a light: a request says nothing about them being online. */
+.friends-dialog li.request .dot { box-sizing: border-box; border: 2px solid var(--accent); background: none; }
 .friends-dialog li .who { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .friends-dialog li b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .friends-dialog li small { color: var(--muted); }
