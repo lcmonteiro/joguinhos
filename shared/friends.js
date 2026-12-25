@@ -29,16 +29,20 @@
 
   // Two phones often cannot connect directly (mobile data and home Wi-Fi, for
   // one), and then everything goes through a relay (TURN). This one is
-  // ExpressTURN's free plan. The site has no server, so its password can only be
-  // here, in the open: if somebody else uses it up, change it at expressturn.com.
+  // ExpressTURN's free plan. Its username and password are not in the
+  // repository: publishing the site writes them over the two marks below, from
+  // the repository's secrets (.github/workflows/pages.yml). The published page
+  // still shows them to whoever looks. A copy that was not published has no relay.
   const RELAY = 'turn:free.expressturn.com:3478';
+  const RELAY_USER = '__TURN_USERNAME__';
+  const RELAY_PASSWORD = '__TURN_PASSWORD__';
   const ICE = {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: [`${RELAY}?transport=udp`, `${RELAY}?transport=tcp`], username: '000000002113599062', credential: 'gUu7AN0dtqLMYu5GqF3sQxWFubQ=' },
-    ],
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
     sdpSemantics: 'unified-plan',
   };
+  if (!RELAY_USER.startsWith('__')) {
+    ICE.iceServers.push({ urls: [`${RELAY}?transport=udp`, `${RELAY}?transport=tcp`], username: RELAY_USER, credential: RELAY_PASSWORD });
+  }
   /** A PeerJS peer under `id`, or under one the broker picks. */
   const newPeer = (id) => new window.Peer(id, { config: ICE });
 

@@ -24,6 +24,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      # The relay's username and password (see shared/friends.js). Without both
+      # secrets this fails, and the site already published stays as it is.
+      - name: Add the relay's username and password
+        env:
+          TURN_USERNAME: ${{ secrets.TURN_USERNAME }}
+          TURN_PASSWORD: ${{ secrets.TURN_PASSWORD }}
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+          const file = 'shared/friends.js';
+          let code = fs.readFileSync(file, 'utf8');
+          for (const name of ['TURN_USERNAME', 'TURN_PASSWORD']) {
+            const value = (process.env[name] || '').trim();
+            if (!/^[\w+\/=.:-]+$/.test(value)) throw new Error(`The secret ${name} is missing or has unexpected characters.`);
+            if (!code.includes(`'__${name}__'`)) throw new Error(`No place for ${name} in ${file}.`);
+            code = code.replace(`'__${name}__'`, () => `'${value}'`);
+          }
+          fs.writeFileSync(file, code);
+          EOF
       - uses: actions/upload-pages-artifact@v5
         with:
           path: .
