@@ -41,22 +41,28 @@
     nextTurn();
   }
 
-  /** After `pause` ms, `place` puts everybody back and the next turn starts. reset() cancels it. */
-  function resumeAfter(pause, place) {
-    pauseTimer = setTimeout(() => {
-      place();
-      nextTurn();
-      S.drawScene();
-    }, pause);
+  /** Puts everybody back after a goal or a ball out, and starts the next turn. */
+  function restartNow() {
+    clearTimeout(pauseTimer);
+    if (match.phase === 'goal') {
+      F.kickoff(match.pending);
+      controls.showScorer(null);
+    } else F.restart(match.pending);
+    nextTurn();
+    S.drawScene();
   }
+
+  /** The same after `pause` ms. reset() cancels it. */
+  const resumeAfter = (pause) => { pauseTimer = setTimeout(restartNow, pause); };
 
   /** The ball went out: a short pause, then the other team restarts near the spot. */
   function out(team) {
     match.run = null;
     match.phase = 'out';
+    match.pending = team;
     controls.update();
     sync.sendState();
-    resumeAfter(OUT_PAUSE, () => F.restart(team));
+    resumeAfter(OUT_PAUSE);
   }
 
   function goal(team) {
@@ -64,15 +70,13 @@
     match.run = null;
     const won = Boolean(F.winner());
     match.phase = won ? 'over' : 'goal';
+    match.pending = F.other(team);
     controls.update();
     controls.showScorer(team);
     sync.sendState(team);
     if (won) return;             // the match ends here, until somebody asks to play again
     // Longer when the teams are about to change ends (the board has not turned yet).
-    resumeAfter(F.endsChanged() && !S.isTurned() ? CHANGE_PAUSE : GOAL_PAUSE, () => {
-      F.kickoff(F.other(team));
-      controls.showScorer(null);
-    });
+    resumeAfter(F.endsChanged() && !S.isTurned() ? CHANGE_PAUSE : GOAL_PAUSE);
   }
 
   /** Steps the turn by dt and redraws. Returns true when the turn is over. */
@@ -165,7 +169,7 @@
     F.kickoff('home');
   }
 
-  F.flow = { go, again, startRun, animate, reset };
+  F.flow = { go, again, startRun, animate, reset, restartNow };
 
   // --- Start ----------------------------------------------------------------
 
@@ -177,7 +181,7 @@
   window.FootballPlay = {
     go, playInstant, step,
     pick: F.input.pick, holder: F.holder,
-    startOnline: sync.start, stopOnline: sync.stop, pauseOnline: sync.pause, resumeOnline: sync.resume, receive: sync.receive,
+    startOnline: sync.start, stopOnline: sync.stop, restoreOnline: sync.restore, snapshot: sync.snapshot, pauseOnline: sync.pause, resumeOnline: sync.resume, receive: sync.receive,
     get online() { return match.online; },
     setPlayerPlan: F.setPlayerPlan, setBallPlan: F.setBallPlan,
     limitPlayer: F.limitPlayer, limitBall: F.limitBall, planCpu: F.bot.plan,

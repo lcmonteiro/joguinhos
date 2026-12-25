@@ -11,6 +11,7 @@
   let hostReady = false;         // host: the host pressed Go
   let guestPlan = null;          // host: the plans the guest sent
   let hostHold = false;          // guest: the host pressed Go and waits for us
+  let last = null;               // the match as last settled, to come back to
 
   /** Whether the other player has already pressed Go. */
   const friendReady = () => (match.online?.role === 'host' ? !!guestPlan : hostHold);
@@ -50,7 +51,7 @@
   function sendState(scorer = null, resumed = false) {
     if (match.online?.role !== 'host') return;
     const { score, turn, phase } = match;
-    match.online.send({
+    const msg = {
       t: 'state',
       pos: players.map((p) => [p.x, p.y]),
       ball: [ball.x, ball.y],
@@ -59,8 +60,16 @@
       throwIn: players.indexOf(match.throwIn), // -1 when there is none
       kicker: players.indexOf(match.kicker),
       zone: match.zone,
+      pending: match.pending, // who restarts after a goal or the ball going out
       score, turn, phase, scorer, resumed,
-    });
+    };
+    keep(msg);
+    match.online.send(msg);
+  }
+
+  /** Copies a state, unless it is in the middle of a turn. */
+  function keep(msg) {
+    if (msg.phase !== 'run') last = JSON.parse(JSON.stringify(msg));
   }
 
   /** The link dropped: keep the match as it is and hold Go until it is back. */
@@ -87,7 +96,7 @@
     sendState(null, true);
   }
 
-  /** Guest: take the host's result. */
+  /** Guest: take the host's result. Also puts back a match this page had left. */
   function applyState(msg) {
     msg.pos.forEach(([x, y], i) => { players[i].x = x; players[i].y = y; });
     ball.x = msg.ball[0]; ball.y = msg.ball[1];
@@ -137,8 +146,18 @@
     } else if (msg.t === 'again' && role === 'host') {
       F.flow.again();
     } else if (msg.t === 'state' && role === 'guest') {
+      keep(msg);
       applyState(msg);
     }
+  }
+
+  /** Back on the page after leaving it: the match as it was, in a match just started. */
+  function restore(msg) {
+    keep(msg);
+    applyState(msg);
+    match.pending = msg.pending;
+    // The pause after a goal or a ball out went with the page: the host restarts now.
+    if (match.online.role === 'host' && (msg.phase === 'goal' || msg.phase === 'out')) F.flow.restartNow();
   }
 
   /** Forgets who pressed Go. */
@@ -150,6 +169,7 @@
 
   /** Starts an online match as 'host' (blue) or 'guest' (red); send(msg) delivers a message to the other player. */
   function start(role, send) {
+    last = null;
     F.flow.reset();
     match.online = { role, send };
     match.me = role === 'host' ? 'home' : 'away';
@@ -169,5 +189,5 @@
     S.drawScene();
   }
 
-  F.sync = { start, stop, pause, resume, receive, ready, sendState, friendReady, reset };
+  F.sync = { start, stop, restore, snapshot: () => last, pause, resume, receive, ready, sendState, friendReady, reset };
 })();

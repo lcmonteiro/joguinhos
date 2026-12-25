@@ -41,6 +41,7 @@
     throwIn: null,               // the player about to take a throw-in, ball on his head
     kicker: null,                // the player about to take a kick-off: the ball has to be passed
     zone: null,                  // { x, y, team }: for a restart turn, only `team` may come near
+    pending: null,               // the team that restarts after the pause for a goal or a ball out
     run: null,                   // the turn being played out (see turn.js)
     // The team you control: blue ('home') alone or as the host of an online match,
     // red ('away') as the guest of one.

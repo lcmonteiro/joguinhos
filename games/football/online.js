@@ -12,11 +12,16 @@
   // A dropped link does not end the match. Both phones keep it and try for a
   // minute to connect again: the guest calls the host's code back, the host waits
   // for it. Each side also pings the other, to notice a link that died silently.
+  //
+  // Leaving the page is a drop too, not a goodbye: the tab keeps a note of the
+  // match (sessionStorage), and coming back within that minute takes it up again.
+  // Only "Leave match" ends it at once.
   const PREFIX = 'joguinhos-football-';
   const CODE_LENGTH = 5;
   const NO_MATCH = 'Could not connect to your friend.';
   const NO_SERVICE = 'Could not reach the matchmaking service. Check your connection and try again.';
   const P = window.FootballPlay;
+  const SAVED = 'joguinhos:football:match'; // the note to come back with
 
   let peer = null;
   let conn = null;
@@ -24,6 +29,7 @@
   let state = 'idle'; // idle | hosting | joining | connected | reconnecting
   let role = null;    // 'host' | 'guest'
   let token = '';     // tells the host it is the same friend calling back
+  let friendId = '';  // the friend's code (shared/friends.js)
   let lastHeard = 0;  // when the other phone last sent anything
   let lostAt = 0;     // when the link dropped
   let attemptAt = 0;  // when the guest last tried to call back
@@ -78,6 +84,54 @@
   }
   show();
 
+  function showTeams() {
+    $('.me-team').textContent = role === 'host' ? 'blue' : 'red';
+    $('.them-team').textContent = role === 'host' ? 'red' : 'blue';
+  }
+
+  // --- Coming back ----------------------------------------------------------
+
+  /** Notes down the match being played, for this tab to find if the page is left. */
+  function remember() {
+    const match = P.online && P.snapshot();
+    if (!match) return;
+    const note = { role, code, token, friendId, friendName: window.Football.match.friendName, match, at: Date.now() };
+    try { sessionStorage.setItem(SAVED, JSON.stringify(note)); } catch (e) { /* storage blocked: no coming back */ }
+  }
+
+  function forgetMatch() {
+    try { sessionStorage.removeItem(SAVED); } catch (e) { /* storage blocked */ }
+  }
+
+  /** The note of a match this tab left a short while ago, if any. */
+  function remembered() {
+    try {
+      const note = JSON.parse(sessionStorage.getItem(SAVED));
+      return note && Date.now() - note.at < timing.giveUp ? note : null;
+    } catch (e) { return null; }
+  }
+
+  /** Back on the page: the match as it was left, then the same as after a drop. */
+  async function comeBack(note) {
+    ({ role, code, token, friendId } = note);
+    state = 'reconnecting';
+    listed = true; // the code is ours: if the broker still holds it, try again
+    P.startOnline(role, () => {});
+    P.restoreOnline(note.match);
+    P.pauseOnline();
+    window.Football.match.friendName = note.friendName;
+    window.Football.controls.update();
+    showTeams();
+    show('Rejoining your match…');
+    try { await loadPeer(); } catch (e) { return teardown(e.message); }
+    if (state !== 'reconnecting') return; // left meanwhile
+    lostAt = Date.now();
+    attemptAt = 0;
+    clearInterval(beatTimer);
+    beatTimer = setInterval(beat, timing.beat);
+    beat();
+  }
+
   // --- Connection -----------------------------------------------------------
 
   /** Closes the connection and goes back to playing the computer. */
@@ -85,6 +139,7 @@
     const wasOnline = !!P.online;
     const [c, p] = [conn, peer];
     conn = peer = null;
+    forgetMatch();
     clearTimeout(unanswered);
     listing?.reject(new Error(message || 'The match was cancelled.'));
     listing = null;
@@ -123,8 +178,8 @@
         beatTimer = setInterval(beat, timing.beat);
       }
       send({ t: 'nick', nick: friends.nick });
-      $('.me-team').textContent = role === 'host' ? 'blue' : 'red';
-      $('.them-team').textContent = role === 'host' ? 'red' : 'blue';
+      showTeams();
+      remember();
       show(again ? 'Reconnected!' : role === 'host' ? 'Your friend joined!' : 'Connected!');
       // Out of the way once read, unless the match has ended or dropped meanwhile.
       setTimeout(() => { if (conn === c && state === 'connected') friends.close(); }, 1600);
@@ -159,6 +214,7 @@
   /** Runs every couple of seconds once a match has started. */
   function beat() {
     const now = Date.now();
+    remember();
     if (state === 'connected') {
       if (now - lastHeard > timing.silent) lost();
       else if (conn?.open) conn.send({ t: 'ping' });
@@ -271,11 +327,13 @@
 
   leaveBtn.addEventListener('click', () => teardown('You left the match.'));
 
-  // Closing the page says goodbye; a page only put aside (persisted) keeps the match.
-  window.addEventListener('pagehide', (e) => {
-    if (e.persisted) return;
-    try { if (conn?.open) conn.send({ t: 'bye' }); peer?.destroy(); } catch (err) { /* ignore */ }
+  // Leaving the page drops the link without a goodbye, to come back to.
+  window.addEventListener('pagehide', () => {
+    remember();
+    try { peer?.destroy(); } catch (err) { /* ignore */ }
   });
+  // Shown again from the back button's memory, its link is gone: start over from the note.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && role) location.reload(); });
   // Back from another app: don't count the time away as silence, and check at once.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !role) return;
@@ -285,7 +343,9 @@
   });
 
   /** Joins the match a friend is hosting, showing how it goes. */
-  function joinShown(wanted) {
+  function joinShown(wanted, from) {
+    forgetMatch();
+    friendId = from || '';
     friends.open();
     join(wanted);
   }
@@ -294,25 +354,29 @@
   friends.setGame({
     id: 'football',
     title: 'Football',
-    busy: () => !!P.online || state === 'joining',
+    // A request from the friend of this very match means they lost it: not busy to them.
+    busy: (from) => state === 'joining' || (!!P.online && !(from && from === friendId)),
     /** Hosts a new match and resolves with its code once the friend can join it. */
-    host() {
+    host(to) {
       teardown();
+      friendId = to;
       const ready = new Promise((resolve, reject) => { listing = { resolve, reject }; });
       host();
       return ready;
     },
-    join(wanted) { teardown(); joinShown(wanted); },
+    join(wanted, from) { teardown(); joinShown(wanted, from); },
     cancel() { if (state === 'hosting') teardown(); },
   });
 
   // Sent here by a request accepted on another page. The code is used up at once,
   // so that reloading does not try it again.
-  const joinCode = new URLSearchParams(location.search).get('join');
+  const params = new URLSearchParams(location.search);
+  const joinCode = params.get('join');
+  const note = remembered();
   if (joinCode) {
     history.replaceState(null, '', location.pathname);
-    joinShown(joinCode);
-  }
+    joinShown(joinCode, params.get('with'));
+  } else if (note) comeBack(note);
 
   // Test hook: the connection's state, and its timings.
   window.FootballOnline = { timing, get state() { return state; } };

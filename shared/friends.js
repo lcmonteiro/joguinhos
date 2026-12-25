@@ -392,7 +392,7 @@
 
   // --- Requests to play -----------------------------------------------------
 
-  let game = null;     // {id, title, busy(), host() -> Promise<code>, join(code), cancel()}
+  let game = null;     // {id, title, busy(from), host(to) -> Promise<code>, join(code, from), cancel()}
   let outgoing = null; // {to, id, timer}
   let incoming = null; // {from, id, game, code}
   let notice = '';
@@ -409,7 +409,7 @@
     notice = '';
     render();
     let code;
-    try { code = await game.host(); } catch (e) {
+    try { code = await game.host(f.id); } catch (e) {
       if (outgoing === mine) finish(e.message || 'Could not set up a match.');
       return;
     }
@@ -445,7 +445,7 @@
 
   function invited(f, msg) {
     if (!/^[a-z0-9_-]+$/.test(msg.game) || !/^[A-Z0-9]{5}$/.test(msg.code)) return;
-    if (incoming || outgoing || game?.busy()) {
+    if (incoming || outgoing || game?.busy(f.id)) {
       send(f.id, { t: 'answer', id: msg.id, ok: false, busy: true });
       return;
     }
@@ -467,9 +467,9 @@
     send(request.from, { t: 'answer', id: request.id, ok });
     if (!ok) return;
     dialog.close();
-    if (game?.id === request.game) game.join(request.code);
+    if (game?.id === request.game) game.join(request.code, request.from);
     // The match is on another page: go there, giving the answer time to leave.
-    else setTimeout(() => { location.href = new URL(`games/${request.game}/index.html?join=${request.code}`, root).href; }, 400);
+    else setTimeout(() => { location.href = new URL(`games/${request.game}/index.html?join=${request.code}&with=${request.from}`, root).href; }, 400);
   }
 
   /** A friend went offline: whatever was pending with them is off. */

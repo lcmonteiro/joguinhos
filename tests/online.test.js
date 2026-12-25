@@ -66,6 +66,56 @@ describe('online match', { timeout: 600000 }, () => {
     await turn(guest, 2);
   });
 
+  const PAGES = ['host', 'guest'];
+  for (const who of PAGES) {
+    it(`takes the ${who} back to the match after a visit to all games`, async () => {
+      const phones = await match();
+      const { host, guest } = phones;
+      await planPass(host);
+      await guest.click('.go');
+      await host.click('.go');
+      await turn(host, 2);
+      await turn(guest, 2);
+      const [leaver, stayer] = who === 'host' ? [host, guest] : [guest, host];
+      const board = (page) => page.evaluate(() => JSON.stringify([window.FootballScene.scene.ball, window.FootballScene.scene.players.map((p) => [p.x, p.y])]));
+      const before = await board(leaver);
+      await leaver.click('text=← All games');
+      await h.online(stayer, 'reconnecting');
+      await leaver.goto(site.GAME);
+      await turn(leaver, 2);
+      assert.equal(await board(leaver), before);
+      await h.online(leaver, 'connected');
+      await h.online(stayer, 'connected');
+      await h.closeDialogs(host);
+      await h.closeDialogs(guest);
+      // Another turn can be played.
+      await guest.click('.go');
+      await host.click('.go');
+      await turn(host, 3);
+      await turn(guest, 3);
+    });
+  }
+
+  it('does not come back to a match that was left on purpose', async () => {
+    const { host, guest } = await match();
+    await h.openFriends(guest);
+    await guest.click('.online-panel .leave');
+    await h.online(host, 'idle');
+    await guest.reload();
+    assert.equal(await guest.evaluate(() => window.FootballOnline.state), 'idle');
+  });
+
+  it('lets the friend of a lost match ask to play again', async () => {
+    const { host, guest } = await match();
+    // The guest's page comes back with no memory of the match.
+    await guest.evaluate(() => { window.addEventListener('pagehide', () => sessionStorage.clear()); });
+    await guest.reload();
+    await h.online(host, 'reconnecting');
+    await h.playWithFriend(guest, host);
+    await h.online(host, 'connected');
+    await h.online(guest, 'connected');
+  });
+
   it('says when the match is not there', async () => {
     const page = await site.phone(`${site.GAME}?join=ZZZZZ`);
     await page.waitForSelector('text=Could not connect to your friend.');
