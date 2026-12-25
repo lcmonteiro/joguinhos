@@ -142,6 +142,24 @@ a { color: var(--accent); }
   width: 100%;
   max-width: 800px;
 }
+/* The top bar: the way back to all games is a pill, raised like the round buttons beside it. */
+.game-page .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.5rem;
+  padding: 0 1rem 0 0.75rem;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: 700 0.9rem/1 system-ui, sans-serif;
+  text-decoration: none;
+  outline: 2px solid transparent;
+  transition: outline-color 0.15s;
+}
+.game-page .back svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.game-page .back:hover, .game-page .back:focus-visible { outline-color: var(--accent); }
+.game-page nav > * { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 .game-page canvas {
   max-width: 100%;
   height: auto;
