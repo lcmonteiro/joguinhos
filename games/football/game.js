@@ -9,7 +9,7 @@
 
   // The pitch is laid out lengthwise and drawn rotated 90 degrees, so the canvas
   // is portrait with the goals at the top and bottom. Sizes are in config.js.
-  const { WIDTH, HEIGHT, MARGIN_END, MARGIN_SIDE, GOAL_HALF, GOAL_DEPTH, BOX, PLAYER_R, BALL_R } = window.FootballConfig.board;
+  const { WIDTH, HEIGHT, MARGIN_END, MARGIN_SIDE, GOAL_HALF, GOAL_DEPTH, BOX, PLAYER_R, BALL_R, POST_R } = window.FootballConfig.board;
 
   // Pitch rectangle (the lines). Goals sit outside it on the left and right.
   const FIELD = { left: MARGIN_END, right: WIDTH - MARGIN_END, top: MARGIN_SIDE, bottom: HEIGHT - MARGIN_SIDE };
@@ -20,6 +20,10 @@
   const TEAMS = { home: { dir: 1 }, away: { dir: -1 } };
   /** The end line a team defends. */
   const ownLine = (team) => (TEAMS[team].dir > 0 ? FIELD.left : FIELD.right);
+  /** The goalposts, on the end lines, their inner faces where the goal mouth ends. */
+  const posts = [FIELD.left, FIELD.right].flatMap((x) => [-1, 1].map((side) => (
+    { x, y: FIELD.cy + side * (GOAL_HALF + POST_R), r: POST_R }
+  )));
   /** The angle a player's arrow points to: where he last turned, else the way his team attacks. */
   const headingOf = (p) => p.heading ?? (TEAMS[p.team].dir > 0 ? 0 : Math.PI);
 
@@ -148,19 +152,22 @@
     }
   }
 
-  /** A goal: a frame behind the end line with a grid net. side is -1 (left) or 1 (right). */
+  /** A goal: a frame behind the end line with a grid net, and its two posts. side is -1 (left) or 1 (right). */
   function drawGoal(side) {
-    const x = side < 0 ? FIELD.left - GOAL_DEPTH : FIELD.right;
-    const y = FIELD.cy - GOAL_HALF;
+    const line = side < 0 ? FIELD.left : FIELD.right;
+    const x = side < 0 ? line - GOAL_DEPTH : line;
+    const half = GOAL_HALF + POST_R; // the frame runs from post to post
+    const y = FIELD.cy - half;
     stroke(theme.goalNet, 1);
-    for (let gy = y + 8; gy < y + GOAL_HALF * 2; gy += 8) {
+    for (let gy = y + 8; gy < y + half * 2; gy += 8) {
       ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + GOAL_DEPTH, gy); ctx.stroke();
     }
     for (let gx = x + 7; gx < x + GOAL_DEPTH; gx += 7) {
-      ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + GOAL_HALF * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + half * 2); ctx.stroke();
     }
     stroke(theme.goalLine);
-    ctx.strokeRect(x, y, GOAL_DEPTH, GOAL_HALF * 2);
+    ctx.strokeRect(x, y, GOAL_DEPTH, half * 2);
+    for (const post of posts) if (post.x === line) dot(post.x, post.y, post.r, theme.goalLine);
   }
 
   /** How far the outline of the keeper's rounded square is from his centre, towards `angle`. */
@@ -328,7 +335,7 @@
   window.Theme.onChange(() => { readTheme(); drawScene(); });
 
   window.FootballScene = {
-    WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, TEAMS, ownLine, headingOf,
+    WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, posts, TEAMS, ownLine, headingOf,
     canvas, ctx, scene, circle, drawField, drawGoal, drawPlayer, drawBall, drawNumber, drawScene,
     readTheme, setTheme, theme: () => theme, hooks, toPitch, toClient, setTurned, isTurned,
   };

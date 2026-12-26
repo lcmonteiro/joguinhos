@@ -44,6 +44,7 @@
       tx: clamp(ball.x + (dx / len) * across, 0, WIDTH),
       ty: clamp(ball.y + (dy / len) * across, 0, HEIGHT),
       across, height, length: arcLength(across, height),
+      u: 0,                      // how far along it the ball has got
       start: run.t, air,
       touch,                     // the team that touched it last
       done: false,
@@ -105,9 +106,14 @@
     if (!hop || hop.done) return;
     let u = Math.min(1, (run.t - hop.start) / hop.air);
     if (u > 0.9999) u = 1;
-    ball.x = hop.sx + (hop.tx - hop.sx) * u;
-    ball.y = hop.sy + (hop.ty - hop.sy) * u;
+    const x = hop.sx + (hop.tx - hop.sx) * u;
+    const y = hop.sy + (hop.ty - hop.sy) * u;
     ball.z = 4 * hop.height * u * (1 - u);
+    // Low enough, it comes off a post like any other ball.
+    const spot = F.posts.rebound(hop, hop.u, u, x, y) || { x, y };
+    ball.x = spot.x;
+    ball.y = spot.y;
+    hop.u = u;
     // Coming down, the first player it reaches brings it under control.
     const trapper = u > 0.5 && ball.z <= REACH_Z && nearest(players, ball.x, ball.y, CONTACT);
     if (u >= 1 || trapper) {
