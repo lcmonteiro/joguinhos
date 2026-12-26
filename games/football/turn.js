@@ -5,7 +5,7 @@
   const F = window.Football;
   const S = window.FootballScene;
   const { dist, clamp, lerp, smoothstep, angleDiff, firstHit, freeSpot, nearest } = window.Physics;
-  const { FIELD, GOAL_HALF, BALL_R: B, scene, headingOf } = S;
+  const { FIELD, GOAL_HALF, BALL_R: B, posts, scene, headingOf } = S;
   const { players, ball } = scene;
   const { GAP, CONTACT, MAX_KICK } = F.constants;
   const { TURN_SECONDS, TICK } = window.FootballConfig.time;
@@ -20,7 +20,8 @@
 
   /** Whether a kick to `to` is a shot: aimed on or past the goal line of the other team, between the posts. */
   function isShot(passer, to) {
-    if (!passer || Math.abs(to.y - FIELD.cy) > GOAL_HALF) return false;
+    // Aimed at a post counts too.
+    if (!passer || Math.abs(to.y - FIELD.cy) > GOAL_HALF + 2 * posts[0].r) return false;
     return S.TEAMS[passer.team].dir > 0 ? to.x >= FIELD.right - B : to.x <= FIELD.left + B;
   }
 
@@ -47,8 +48,13 @@
         passer: owner, sx: ball.x, sy: ball.y, tx: ballPlan.x, ty: ballPlan.y, stopped: false,
         // A throw-in is never a shot.
         shot: !F.match.throwIn && isShot(owner, ballPlan),
+        k: 0,                  // how far along it the ball has got
+        rebounded: false,      // off a post: whoever kicked it may win it back
       },
     };
+    // A shot is hit as hard as the longest kick, however near the goal is, so it
+    // gets there before the turn is over.
+    if (run.ball) run.ball.boost = run.ball.shot ? run.reach / Math.max(1, dist(ball, ballPlan)) : 1;
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
     // Running tires and resting restores, by what was planned: being pushed or pulled
@@ -86,25 +92,26 @@
 
     const b = run.ball;
     if (b && !b.stopped) {
-      // A shot is hit as hard as the longest kick, however near the goal is, so it
-      // gets there before the turn is over.
-      let k = kicked(Math.min(1, run.t / TURN_SECONDS));
-      if (b.shot) k = Math.min(1, (k * run.reach) / Math.max(1, Math.hypot(b.tx - b.sx, b.ty - b.sy)));
-      const x = lerp(b.sx, b.tx, k);
-      const y = lerp(b.sy, b.ty, k);
+      const k = Math.min(1, kicked(Math.min(1, run.t / TURN_SECONDS)) * b.boost);
+      let x = lerp(b.sx, b.tx, k);
+      let y = lerp(b.sy, b.ty, k);
+      const off = F.posts.rebound(b, b.k, k, x, y);
+      if (off) { ({ x, y } = off); b.rebounded = true; }
+      b.k = k;
       // The ball stops when it meets a player, other than the one who played it,
       // unless they meet so hard that it flies up.
-      const hit = firstHit(ball, x, y, players.filter((p) => p !== b.passer));
+      const hit = firstHit(ball, x, y, players.filter((p) => p !== b.passer || b.rebounded));
       if (!hit) { ball.x = x; ball.y = y; }
       else if (!F.bounce.fromKick(run, hit, { x: (x - ball.x) / dt, y: (y - ball.y) / dt }, velocity.get(hit))) b.stopped = true;
     }
+    F.posts.clear();
     run.travelled += dist(from, ball);
 
     // A player on the move who wins a ball that isn't flying takes it with him.
     const flying = (run.ball && !run.ball.stopped) || (run.hop && !run.hop.done);
     if (!run.dribble && !flying) {
       const winner = F.holder();
-      if (winner && winner !== run.ball?.passer) run.dribble = F.dribble.start(run, winner);
+      if (winner && (winner !== run.ball?.passer || run.ball.rebounded)) run.dribble = F.dribble.start(run, winner);
     }
 
     face(run, before, dt);
@@ -156,6 +163,7 @@
       prefer: F.jostle.running(run, near),
     });
     if (spot) { ball.x = spot.x; ball.y = spot.y; }
+    F.posts.clear();
   }
 
   /** 'home' or 'away' when the ball is in a goal. */

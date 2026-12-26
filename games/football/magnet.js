@@ -18,7 +18,7 @@
    */
   function pull(run, dt, before) {
     const owner = run.dribble ? run.dribble.p : F.holder();
-    const passer = run.ball?.passer;
+    const passer = run.ball?.rebounded ? null : run.ball?.passer;
     run.attracted.clear();
     if (ball.z > F.constants.REACH_Z) return;
     players.forEach((p, i) => {

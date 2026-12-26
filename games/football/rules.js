@@ -223,7 +223,7 @@
   /** Where the ball would be stopped on its way to (tx, ty), with everybody standing still. */
   function firstStop(tx, ty) {
     const passer = holder();
-    return sweepBall(inFront(tx), intoPitch(ty), players.filter((p) => p !== passer));
+    return sweepBall(inFront(tx), intoPitch(ty), [...S.posts, ...players.filter((p) => p !== passer)]);
   }
 
   function setPlayerPlan(p, x, y) {
@@ -296,6 +296,7 @@
       Object.assign(ball, clampToPitch(ball.x, ball.y, B));
       taker = nearest(mine.filter((p) => !p.keeper), ball.x, ball.y);
     }
+    window.Football.posts.clear(); // out just beside a post, it is played from next to it
     // He stands on the pitch side of the ball (on his own goal's side for a goal kick).
     if (!sideLine) {
       const to = ownEnd ? { x: ownLine(team), y: FIELD.cy } : { x: FIELD.cx, y: FIELD.cy };

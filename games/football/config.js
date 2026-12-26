@@ -14,6 +14,8 @@ window.FootballConfig = {
     GOAL_DEPTH: 28,
     BOX: 110,            // depth of the penalty area; keepers stay inside
     BAR: 30,             // a ball higher than this goes over a goal, not into it
+    POST_R: 5,           // thickness (radius) of a goalpost; the two stand just outside the mouth
+    POST_BOUNCE: 0.75,   // part of its way the ball keeps after hitting a post
     PLAYER_R: 14,
     BALL_R: 7,
   },
