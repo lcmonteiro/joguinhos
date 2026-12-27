@@ -10,7 +10,8 @@
   const S = window.FootballScene;
   const match = F.match;
   const { players, ball } = S.scene;
-  const { TURNS, SPEED, STEP_PAUSE } = window.FootballConfig.replay;
+  const { TURNS, SPEED, STILL, GLIDE, EASE } = window.FootballConfig.replay;
+  const { dist, clamp, lerp, smoothstep, angleDiff } = window.Physics;
 
   let history = [];              // the last turns played: { run, energy, frames, done }
   let show = null;               // the replay being shown: { clips, stage, then, ... }
@@ -59,7 +60,7 @@
    * The points something passed by, turn by turn, up to frame `last` of clip
    * `index`, each with its age: 0 at the start of the move, 1 now.
    */
-  function wayOf(clips, index, last, pointOf) {
+  function wayOf(clips, index, last, pointOf, here) {
     let before = 0;              // time played before the clip
     const parts = [];
     for (let c = 0; c <= index; c++) {
@@ -72,10 +73,15 @@
         if (prev && k < to && Math.hypot(x - prev.x, y - prev.y) < SAMPLE) continue;
         points.push({ x, y, time: before + frames[k].t });
       }
+      // It ends exactly where the thing is now, between two recorded moments.
+      if (c === index && here) {
+        const [x, y] = pointOf(here);
+        points.push({ x, y, time: before + here.t });
+      }
       before += lengthOf(clips[c]);
       parts.push(points);
     }
-    const now = before - lengthOf(clips[index]) + clips[index].frames[last].t || 1;
+    const now = before - lengthOf(clips[index]) + (here || clips[index].frames[last]).t || 1;
     for (const points of parts) for (const p of points) p.age = p.time / now;
     return parts;
   }
@@ -119,7 +125,7 @@
     }
   }
 
-  function trails(clips, index, last) {
+  function trails(clips, index, last, here) {
     const ctx = S.ctx;
     const th = S.theme();
     const { width, height } = S.canvas;
@@ -127,8 +133,8 @@
     layer.canvas.height = height;
     layer.setTransform(ctx.getTransform());
     layer.lineCap = 'round';
-    const ways = players.map((p, i) => wayOf(clips, index, last, (f) => f.players[i]));
-    const ballWay = wayOf(clips, index, last, (f) => lifted(f.ball));
+    const ways = players.map((p, i) => wayOf(clips, index, last, (f) => f.players[i], here));
+    const ballWay = wayOf(clips, index, last, (f) => lifted(f.ball), here);
     players.forEach((p, i) => wake(ways[i], th[p.team].line, 3, S.PLAYER_R * 1.2, 0.55));
     wake(ballWay, th.ball.line, 2, S.BALL_R * 1.4, 0.75);
     ctx.save();
@@ -144,49 +150,111 @@
     ctx.restore();
   }
 
-  /** Draws the moment `t` seconds into clip `index`. */
-  function draw(index, t) {
-    const { clips } = show;
-    const clip = clips[index];
-    let last = 0;
-    while (last + 1 < clip.frames.length && clip.frames[last + 1].t <= t) last++;
-    const frame = clip.frames[last];
-    S.scene.view = {
-      players: players.map((p, i) => {
-        const [x, y, heading] = frame.players[i];
-        return { ...p, x, y, heading, energy: clip.energy[i] };
-      }),
-      ball: { r: ball.r, x: frame.ball[0], y: frame.ball[1], z: frame.ball[2] },
-      under: () => trails(clips, index, last),
-    };
-    F.controls.replayProgress(index, Math.min(1, t / (lengthOf(clip) || 1)));
-    S.drawScene();
+  // --- The timeline ----------------------------------------------------------
+
+  // The turns are not replayed at the pace they were played, where everybody eases to
+  // a stop at the end of each. They are laid end to end on one timeline, where time
+  // goes by with the distance covered: fast through the slow starts and stops, so
+  // that the movement never halts.
+
+  const lengthOf = (clip) => clip.frames[clip.frames.length - 1].t;
+
+  /** How far things went from one recorded moment to the next: the three that went furthest. */
+  function moved(a, b) {
+    const ways = a.players.map(([x, y], i) => Math.hypot(b.players[i][0] - x, b.players[i][1] - y));
+    ways.push(Math.hypot(b.ball[0] - a.ball[0], b.ball[1] - a.ball[1]));
+    ways.sort((m, n) => n - m);
+    return (ways[0] + ways[1] + ways[2]) / 3;
   }
+
+  /**
+   * For each clip, `at`: the place on the timeline of each of its frames, in seconds.
+   * Between two turns that don't join up (a restart) there is a short glide.
+   */
+  function timeline(clips) {
+    // Time weighed by movement; STILL keeps a moment when nothing moves from vanishing.
+    const weights = clips.map((c) => c.frames.slice(1).map((f, k) => moved(c.frames[k], f) + STILL * (f.t - c.frames[k].t)));
+    const total = weights.flat().reduce((sum, w) => sum + w, 0) || 1;
+    const seconds = clips.reduce((sum, c) => sum + lengthOf(c), 0);
+    let at = 0;
+    return clips.map((clip, c) => {
+      if (c > 0) {
+        const before = clips[c - 1].frames;
+        const jump = moved(before[before.length - 1], clip.frames[0]);
+        if (jump > 0.5) at += Math.min(GLIDE, jump / 100);
+      }
+      const places = [at];
+      for (const w of weights[c]) places.push(at += (w / total) * seconds);
+      return { ...clip, at: places };
+    });
+  }
+
+  const startOf = (index) => show.clips[index].at[0];
+  const endOf = (index) => show.clips[index].at[show.clips[index].at.length - 1];
+
+  /** Everything `u` (0..1) of the way from the recorded moment a to b. */
+  const between = (a, b, u) => ({
+    t: lerp(a.t, b.t, u),
+    players: a.players.map(([x, y, heading], i) => {
+      const [bx, by, to] = b.players[i];
+      return [lerp(x, bx, u), lerp(y, by, u), heading + angleDiff(heading, to) * u];
+    }),
+    ball: a.ball.map((v, i) => lerp(v, b.ball[i], u)),
+  });
 
   // --- Playing --------------------------------------------------------------
 
-  const lengthOf = (clip) => clip.frames[clip.frames.length - 1].t;
+  /** Draws the place `show.pos` of the timeline, in the turn `show.index`. */
+  function draw() {
+    const { clips, index, pos } = show;
+    const { at, frames, energy } = clips[index];
+    let last = 0;
+    while (last + 1 < frames.length && at[last + 1] <= pos) last++;
+    let here = null;             // where things are now, between two recorded moments
+    let shown = frames[last];
+    let gliding = false;
+    if (last + 1 < frames.length) {
+      here = between(frames[last], frames[last + 1], clamp((pos - at[last]) / (at[last + 1] - at[last] || 1), 0, 1));
+      shown = here;
+    } else if (pos > at[last] && index < clips.length - 1) {
+      // On the way to where the next turn starts: nobody leaves a wake doing it.
+      const u = smoothstep(clamp((pos - at[last]) / (startOf(index + 1) - at[last] || 1), 0, 1));
+      shown = between(frames[last], clips[index + 1].frames[0], u);
+      gliding = true;
+    }
+    S.scene.view = {
+      players: players.map((p, i) => {
+        const [x, y, heading] = shown.players[i];
+        return { ...p, x, y, heading, energy: energy[i] };
+      }),
+      ball: { r: ball.r, x: shown.ball[0], y: shown.ball[1], z: shown.ball[2] },
+      under: () => trails(clips, index, last, gliding ? null : here),
+    };
+    F.controls.replayProgress(index, clamp((pos - at[0]) / (endOf(index) - at[0] || 1), 0, 1));
+    S.drawScene();
+  }
+
   const lastIndex = () => show.clips.length - 1;
-  const atEnd = () => show.index === lastIndex() && show.t >= lengthOf(show.clips[show.index]);
+  const atEnd = () => show.index === lastIndex() && show.pos >= endOf(show.index);
 
   /** Plays on from where it is, or from the beginning when it is at the end. */
   function play() {
-    if (atEnd()) { show.index = 0; show.t = 0; }
+    if (atEnd()) { show.index = 0; show.pos = 0; }
     show.stage = 'playing';
-    draw(show.index, show.t);
+    draw();
     F.controls.update();
     let last = performance.now();
     function frame(now) {
-      show.t += Math.min((now - last) / 1000, 0.05) * SPEED;
+      // It gets under way, and comes to a stop, gently.
+      const gentle = Math.min(1, 0.3 + show.pos / EASE, 0.3 + (endOf(lastIndex()) - show.pos) / EASE);
+      show.pos += Math.min((now - last) / 1000, 0.05) * SPEED * gentle;
       last = now;
-      // A short stop between turns, so that each step of the move can be told apart.
-      while (show.index < lastIndex() && show.t >= lengthOf(show.clips[show.index]) + STEP_PAUSE) {
-        show.t -= lengthOf(show.clips[show.index]) + STEP_PAUSE;
+      while (show.index < lastIndex() && show.pos >= startOf(show.index + 1)) {
         show.index++;
-        F.controls.update(); // the step counter
+        F.controls.update();
       }
       if (atEnd()) { hold(); return; }
-      draw(show.index, show.t);
+      draw();
       show.frame = requestAnimationFrame(frame);
     }
     show.frame = requestAnimationFrame(frame);
@@ -195,16 +263,16 @@
   /** Stands still where it is. At the end of the move it is 'holding', for Continue. */
   function pause() {
     cancelAnimationFrame(show.frame);
-    show.t = Math.min(show.t, lengthOf(show.clips[show.index]));
+    show.pos = Math.min(show.pos, endOf(lastIndex()));
     show.stage = atEnd() ? 'holding' : 'paused';
-    draw(show.index, show.t);
+    draw();
     F.controls.update();
   }
 
   /** The end of the move, with every wake on the pitch. */
   function hold() {
     show.index = lastIndex();
-    show.t = lengthOf(show.clips[show.index]);
+    show.pos = endOf(show.index);
     pause();
   }
 
@@ -224,11 +292,11 @@
   function step(dir) {
     if (!watching()) return;
     if (dir < 0) {
-      if (show.t <= 0 && show.index > 0) show.index--;
-      show.t = 0;
+      if (show.pos <= startOf(show.index) && show.index > 0) show.index--;
+      show.pos = startOf(show.index);
     } else {
-      if (show.t >= lengthOf(show.clips[show.index]) && show.index < lastIndex()) show.index++;
-      show.t = lengthOf(show.clips[show.index]);
+      if (show.pos >= endOf(show.index) && show.index < lastIndex()) show.index++;
+      show.pos = endOf(show.index);
     }
     pause();
   }
@@ -239,7 +307,7 @@
    */
   function start(then, delay) {
     if (!history.length) return false;
-    show = { clips: history, index: 0, t: 0, stage: 'waiting', then };
+    show = { clips: timeline(history), index: 0, pos: 0, stage: 'waiting', then };
     history = [];
     show.timer = setTimeout(play, delay);
     return true;
