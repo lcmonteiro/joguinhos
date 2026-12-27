@@ -343,6 +343,6 @@
   window.FootballScene = {
     WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, posts, TEAMS, ownLine, headingOf,
     canvas, ctx, scene, circle, liftedX, drawNumber, drawScene,
-    setTheme, theme: () => theme, hooks, toPitch, toClient, setTurned, isTurned,
+    readTheme, setTheme, theme: () => theme, hooks, toPitch, toClient, setTurned, isTurned,
   };
 })();
