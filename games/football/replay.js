@@ -106,6 +106,19 @@
     }
   }
 
+  /** The dashed line down the middle of a wake, along the way that was gone. */
+  function centreLine(parts, color) {
+    const ctx = S.ctx;
+    ctx.strokeStyle = color;
+    for (const points of parts) {
+      // Standing still draws nothing.
+      if (!points.some((p) => Math.hypot(p.x - points[0].x, p.y - points[0].y) > 4)) continue;
+      ctx.beginPath();
+      for (const p of points) ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+  }
+
   function trails(clips, index, last) {
     const ctx = S.ctx;
     const th = S.theme();
@@ -114,13 +127,20 @@
     layer.canvas.height = height;
     layer.setTransform(ctx.getTransform());
     layer.lineCap = 'round';
-    players.forEach((p, i) => {
-      wake(wayOf(clips, index, last, (f) => f.players[i]), th[p.team].line, 3, S.PLAYER_R * 1.2, 0.55);
-    });
-    wake(wayOf(clips, index, last, (f) => lifted(f.ball)), th.ball.line, 2, S.BALL_R * 1.4, 0.75);
+    const ways = players.map((p, i) => wayOf(clips, index, last, (f) => f.players[i]));
+    const ballWay = wayOf(clips, index, last, (f) => lifted(f.ball));
+    players.forEach((p, i) => wake(ways[i], th[p.team].line, 3, S.PLAYER_R * 1.2, 0.55));
+    wake(ballWay, th.ball.line, 2, S.BALL_R * 1.4, 0.75);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(layer.canvas, 0, 0);
+    ctx.restore();
+    // The centre lines go over all the wakes, so that each way can be followed.
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    players.forEach((p, i) => centreLine(ways[i], th[p.team].number));
+    centreLine(ballWay, th.ball.fill);
     ctx.restore();
   }
 
