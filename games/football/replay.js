@@ -1,8 +1,8 @@
 (function () {
   // The replay of a goal. Every turn played is recorded, and after a goal the last
   // ones are played again, leaving a fading wake behind each player and the ball,
-  // so that by the goal the whole move can be seen. The last picture stays up
-  // until Continue is pressed.
+  // so that by the goal the whole move can be seen. It can be paused and
+  // gone through turn by turn, and the last picture stays up until Continue.
   //
   // It only changes what is drawn (scene.view in game.js): the match underneath is
   // never touched, so online each phone watches its own replay.
@@ -165,36 +165,71 @@
   // --- Playing --------------------------------------------------------------
 
   const lengthOf = (clip) => clip.frames[clip.frames.length - 1].t;
+  const lastIndex = () => show.clips.length - 1;
+  const atEnd = () => show.index === lastIndex() && show.t >= lengthOf(show.clips[show.index]);
 
+  /** Plays on from where it is, or from the beginning when it is at the end. */
   function play() {
+    if (atEnd()) { show.index = 0; show.t = 0; }
     show.stage = 'playing';
+    draw(show.index, show.t);
     F.controls.update();
-    let index = 0;
-    let t = 0;
     let last = performance.now();
-    draw(0, 0);
     function frame(now) {
-      t += Math.min((now - last) / 1000, 0.05) * SPEED;
+      show.t += Math.min((now - last) / 1000, 0.05) * SPEED;
       last = now;
       // A short stop between turns, so that each step of the move can be told apart.
-      while (index < show.clips.length - 1 && t >= lengthOf(show.clips[index]) + STEP_PAUSE) {
-        t -= lengthOf(show.clips[index]) + STEP_PAUSE;
-        index++;
+      while (show.index < lastIndex() && show.t >= lengthOf(show.clips[show.index]) + STEP_PAUSE) {
+        show.t -= lengthOf(show.clips[show.index]) + STEP_PAUSE;
+        show.index++;
+        F.controls.update(); // the step counter
       }
-      if (index === show.clips.length - 1 && t >= lengthOf(show.clips[index])) { hold(); return; }
-      draw(index, t);
+      if (atEnd()) { hold(); return; }
+      draw(show.index, show.t);
       show.frame = requestAnimationFrame(frame);
     }
     show.frame = requestAnimationFrame(frame);
   }
 
-  /** The end of the move, with every trail on the pitch, until Continue. */
-  function hold() {
+  /** Stands still where it is. At the end of the move it is 'holding', for Continue. */
+  function pause() {
     cancelAnimationFrame(show.frame);
-    show.stage = 'holding';
-    const index = show.clips.length - 1;
-    draw(index, lengthOf(show.clips[index]));
+    show.t = Math.min(show.t, lengthOf(show.clips[show.index]));
+    show.stage = atEnd() ? 'holding' : 'paused';
+    draw(show.index, show.t);
     F.controls.update();
+  }
+
+  /** The end of the move, with every wake on the pitch. */
+  function hold() {
+    show.index = lastIndex();
+    show.t = lengthOf(show.clips[show.index]);
+    pause();
+  }
+
+  const watching = () => Boolean(show) && show.stage !== 'waiting';
+
+  function toggle() {
+    if (!watching()) return;
+    if (show.stage === 'playing') pause();
+    else play();
+  }
+
+  /**
+   * One turn back (dir -1) or forward (1), and stands there: back goes to the start
+   * of the turn on show, or of the one before when already there; forward the same
+   * with the ends.
+   */
+  function step(dir) {
+    if (!watching()) return;
+    if (dir < 0) {
+      if (show.t <= 0 && show.index > 0) show.index--;
+      show.t = 0;
+    } else {
+      if (show.t >= lengthOf(show.clips[show.index]) && show.index < lastIndex()) show.index++;
+      show.t = lengthOf(show.clips[show.index]);
+    }
+    pause();
   }
 
   /**
@@ -203,7 +238,7 @@
    */
   function start(then, delay) {
     if (!history.length) return false;
-    show = { clips: history, stage: 'waiting', then };
+    show = { clips: history, index: 0, t: 0, stage: 'waiting', then };
     history = [];
     show.timer = setTimeout(play, delay);
     return true;
@@ -211,7 +246,7 @@
 
   /** The button: skips to the whole picture, or leaves it. */
   function next() {
-    if (show?.stage === 'playing') hold();
+    if (show?.stage === 'playing' || show?.stage === 'paused') hold();
     else if (show?.stage === 'holding') {
       const { then } = show;
       show = null;
@@ -234,8 +269,10 @@
   }
 
   F.replay = {
-    record, finish, start, next, clear,
-    /** null, or 'waiting' (the goal has just gone in), 'playing' or 'holding'. */
+    record, finish, start, next, clear, toggle, step,
+    /** null, or 'waiting' (the goal has just gone in), 'playing', 'paused' or 'holding'. */
     get stage() { return show?.stage ?? null; },
+    /** Which turn of the replay is on show, and out of how many. */
+    get turn() { return show && { at: show.index + 1, of: show.clips.length }; },
   };
 })();

@@ -47,6 +47,40 @@ test('a goal is replayed, stays on the last picture, and Continue restarts', asy
   assert.deepStrictEqual(await look(page), { stage: null, phase: 'plan', button: 'Go', replaying: false });
 });
 
+test('the replay can be paused and gone through turn by turn', async () => {
+  const page = await site.phone(site.GAME);
+  // A turn in which nothing moves, then the goal.
+  await page.evaluate(() => { window.Football.match.kicker = null; });
+  await page.evaluate(() => {
+    const F = window.Football;
+    const run = F.turn.create();
+    F.match.phase = 'run';
+    F.match.run = run;
+    while (F.match.phase === 'run') window.FootballPlay.step(1 / 60);
+  });
+  await setUpShot(page);
+  await shoot(page);
+  await page.evaluate(() => window.FootballPlay.playInstant());
+  await stage(page, 'playing');
+  const count = () => page.textContent('.replay-bar .count');
+  const press = async (name) => { await page.click(`.replay-bar .${name}`); return [(await look(page)).stage, await count()]; };
+
+  assert.deepStrictEqual(await press('play-pause'), ['paused', '1/2']);
+  assert.strictEqual((await look(page)).button, 'Skip');
+  assert.deepStrictEqual(await press('next-step'), ['paused', '1/2']); // the end of turn 1
+  assert.deepStrictEqual(await press('next-step'), ['holding', '2/2']);
+  assert.strictEqual((await look(page)).button, 'Continue');
+  assert.deepStrictEqual(await press('back-step'), ['paused', '2/2']);
+  assert.deepStrictEqual(await press('back-step'), ['paused', '1/2']);
+  assert.deepStrictEqual(await press('play-pause'), ['playing', '1/2']);
+  await stage(page, 'holding');
+  assert.deepStrictEqual(await press('play-pause'), ['playing', '1/2']); // again from the start
+  await page.click('.go'); // Skip
+  await page.click('.go'); // Continue
+  assert.strictEqual(await page.isVisible('.replay-bar'), false);
+  assert.strictEqual(await page.isVisible('.scoreboard'), true);
+});
+
 test('online each phone watches its own replay', async () => {
   const a = await site.phone();
   const idA = await setNick(a, 'Ana');
