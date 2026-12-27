@@ -5,9 +5,8 @@
   // hosts it under a throwaway code and plays blue, and the one accepting connects
   // to that code and plays red. Nobody sees or types the code. PeerJS's free broker
   // is only used so the two phones can find each other; after that the moves go
-  // directly between them. sync.js holds the match messages (used here as
-  // FootballPlay.startOnline / receive / stopOnline); this file is the connection
-  // and the match section of the online menu.
+  // directly between them. sync.js holds the match messages; this file is the
+  // connection and the match section of the online menu.
   //
   // A dropped link does not end the match. Both phones keep it and try for a
   // minute to connect again: the guest calls the host's code back, the host waits
@@ -20,7 +19,8 @@
   const CODE_LENGTH = 5;
   const NO_MATCH = 'Could not connect to your friend.';
   const NO_SERVICE = 'Could not reach the matchmaking service. Check your connection and try again.';
-  const P = window.FootballPlay;
+  const F = window.Football;
+  const { sync } = F;
   const SAVED = 'joguinhos:football:match'; // the note to come back with
 
   let peer = null;
@@ -37,10 +37,9 @@
   // How often to check the link, and how long to wait for things (ms).
   const timing = { beat: 2000, silent: 8000, retry: 8000, giveUp: 60000, unanswered: 90000 };
   let beatTimer = null;
-  let listing = null;
+  let listing = null;  // {resolve, reject} of the host() waiting for its code
   let listed = false;  // host: the broker knows the code
   let unanswered;      // host: gives up when the friend never connects
- // {resolve, reject} of the host() waiting for its code
 
   // --- Match section ---------------------------------------------------------
   // The match, shown in the same menu as the friends (shared/friends.js).
@@ -68,17 +67,19 @@
   const statusEl = $('.status');
   const leaveBtn = $('.leave');
 
+  const inMatch = () => !!F.match.online;
+
   /** Shows where the match stands. Hidden while there is nothing to say. */
   function show(text, isError = false) {
-    const inMatch = !!P.online;
-    connected.hidden = !inMatch;
-    leaveBtn.hidden = !inMatch && state !== 'joining';
+    const on = inMatch();
+    connected.hidden = !on;
+    leaveBtn.hidden = !on && state !== 'joining';
     statusEl.textContent = text || '';
     statusEl.classList.toggle('error', isError);
     statusEl.hidden = !text;
     friends.arrange({
-      active: inMatch || state === 'joining',
-      hidden: !inMatch && !text,
+      active: on || state === 'joining',
+      hidden: !on && !text,
       link: state === 'connected' ? 'live' : state === 'reconnecting' ? 'lost' : '',
     });
   }
@@ -93,9 +94,9 @@
 
   /** Notes down the match being played, for this tab to find if the page is left. */
   function remember() {
-    const match = P.online && P.snapshot();
+    const match = inMatch() && sync.snapshot();
     if (!match) return;
-    const note = { role, code, token, friendId, friendName: window.Football.match.friendName, match, at: Date.now() };
+    const note = { role, code, token, friendId, friendName: F.match.friendName, match, at: Date.now() };
     try { sessionStorage.setItem(SAVED, JSON.stringify(note)); } catch (e) { /* storage blocked: no coming back */ }
   }
 
@@ -116,44 +117,52 @@
     ({ role, code, token, friendId } = note);
     state = 'reconnecting';
     listed = true; // the code is ours: if the broker still holds it, try again
-    P.startOnline(role, () => {});
-    P.restoreOnline(note.match);
-    P.pauseOnline();
-    window.Football.match.friendName = note.friendName;
-    window.Football.controls.update();
+    sync.start(role, () => {});
+    sync.restore(note.match);
+    sync.pause();
+    F.match.friendName = note.friendName;
+    F.controls.update();
     showTeams();
     show('Rejoining your match…');
     try { await loadPeer(); } catch (e) { return teardown(e.message); }
     if (state !== 'reconnecting') return; // left meanwhile
     lostAt = Date.now();
     attemptAt = 0;
-    clearInterval(beatTimer);
-    beatTimer = setInterval(beat, timing.beat);
+    startBeat();
     beat();
   }
 
   // --- Connection -----------------------------------------------------------
 
+  /** (Re)starts the regular check on the link. */
+  function startBeat() {
+    clearInterval(beatTimer);
+    beatTimer = setInterval(beat, timing.beat);
+  }
+
+  /** Closes a connection or a peer, if there is one and it is still open. */
+  function shut(c, p) {
+    try { c?.close(); } catch (e) { /* already closed */ }
+    try { p?.destroy(); } catch (e) { /* already closed */ }
+  }
+
   /** Closes the connection and goes back to playing the computer. */
   function teardown(message) {
-    const wasOnline = !!P.online;
+    const wasOnline = inMatch();
     const [c, p] = [conn, peer];
     conn = peer = null;
     forgetMatch();
     clearTimeout(unanswered);
     listing?.reject(new Error(message || 'The match was cancelled.'));
     listing = null;
-    delete window.Football.match.friendName;
+    delete F.match.friendName;
     state = 'idle';
     role = null;
     clearInterval(beatTimer);
-    const close = () => {
-      try { c?.close(); } catch (e) { /* already closed */ }
-      try { p?.destroy(); } catch (e) { /* already closed */ }
-    };
+    const close = () => shut(c, p);
     // Tell the other phone this is goodbye, not a drop, and let that get there.
     if (c?.open) { c.send({ t: 'bye' }); setTimeout(close, 300); } else close();
-    if (wasOnline) P.stopOnline();
+    if (wasOnline) sync.stop();
     show(message || '', !!message && !/^You left/.test(message));
     // Say why the match ended, even when the dialog was closed.
     if (message) friends.open();
@@ -168,14 +177,13 @@
       if (conn !== c) return;
       lastHeard = Date.now();
       const send = (msg) => { if (c.open) c.send(msg); };
-      const again = !!P.online;
+      const again = inMatch();
       state = 'connected';
       clearTimeout(unanswered);
-      if (again) P.resumeOnline(send);
+      if (again) sync.resume(send);
       else {
-        P.startOnline(role, send);
-        clearInterval(beatTimer);
-        beatTimer = setInterval(beat, timing.beat);
+        sync.start(role, send);
+        startBeat();
       }
       send({ t: 'nick', nick: friends.nick });
       showTeams();
@@ -189,9 +197,9 @@
       lastHeard = Date.now();
       if (msg?.t === 'bye') teardown(LEFT);
       else if (msg?.t === 'nick') {
-        window.Football.match.friendName = String(msg.nick || '').slice(0, 16);
-        window.Football.controls.update();
-      } else if (msg?.t !== 'ping') P.receive(msg);
+        F.match.friendName = String(msg.nick || '').slice(0, 16);
+        F.controls.update();
+      } else if (msg?.t !== 'ping') sync.receive(msg);
     });
     c.on('close', () => { if (conn === c) lost(); });
     c.on('error', () => { if (conn === c) lost(); });
@@ -199,15 +207,15 @@
 
   /** The link to the other phone is gone. */
   function lost() {
-    if (!P.online) { teardown('The connection failed.'); return; }
+    if (!inMatch()) { teardown('The connection failed.'); return; }
     const c = conn;
     conn = null;
-    try { c?.close(); } catch (e) { /* already closed */ }
+    shut(c);
     if (state === 'reconnecting') return;
     state = 'reconnecting';
     lostAt = Date.now();
     attemptAt = 0;
-    P.pauseOnline();
+    sync.pause();
     show('Connection lost. Reconnecting…', true);
   }
 
@@ -239,7 +247,7 @@
   function callBack() {
     const [c, p] = [conn, peer];
     conn = null;
-    try { c?.close(); p?.destroy(); } catch (e) { /* already closed */ }
+    shut(c, p);
     peer = friends.newPeer();
     const mine = peer;
     mine.on('open', () => { if (peer === mine) call(); });
@@ -265,7 +273,7 @@
       if (peer !== mine) return;
       const caller = c.metadata?.token || '';
       // One friend at a time, but the same friend may call again after a drop.
-      if (P.online ? caller !== token : !!conn) { c.on('open', () => c.close()); return; }
+      if (inMatch() ? caller !== token : !!conn) { c.on('open', () => c.close()); return; }
       token = caller;
       const old = conn;
       if (old) { lost(); }
@@ -296,8 +304,7 @@
     if (state !== 'hosting' || peer) return; // cancelled, or started again, meanwhile
     code = randomCode();
     openHostPeer();
-    clearInterval(beatTimer);
-    beatTimer = setInterval(beat, timing.beat);
+    startBeat();
   }
 
   async function join(raw) {
@@ -320,7 +327,7 @@
     });
     mine.on('error', (err) => {
       // Once the match is on, the matchmaking service is only needed to call back.
-      if (peer !== mine || P.online) return;
+      if (peer !== mine || inMatch()) return;
       teardown(err.type === 'peer-unavailable' ? NO_MATCH : NO_SERVICE);
     });
   }
@@ -355,7 +362,7 @@
     id: 'football',
     title: 'Football',
     // A request from the friend of this very match means they lost it: not busy to them.
-    busy: (from) => state === 'joining' || (!!P.online && !(from && from === friendId)),
+    busy: (from) => state === 'joining' || (inMatch() && !(from && from === friendId)),
     /** Hosts a new match and resolves with its code once the friend can join it. */
     host(to) {
       teardown();

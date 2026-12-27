@@ -20,7 +20,7 @@ npx playwright install chromium   # once
 npm test
 ```
 
-The tests in `tests/` cover friends, online play, energy, the kick-off and the computer's positioning. Several headless browsers connect to each other over real WebRTC, through a PeerJS broker started by the tests. GitHub runs them on every pull request (`.github/workflows/test.yml`). They do not use PeerJS's public broker or two real phones.
+The tests in `tests/` cover friends, online play, energy, the kick-off, the goalposts, changing ends and winning, the replay and the computer's positioning. Several headless browsers connect to each other over real WebRTC, through a PeerJS broker started by the tests. GitHub runs them on every pull request (`.github/workflows/test.yml`). They do not use PeerJS's public broker or two real phones.
 
 ## Structure
 

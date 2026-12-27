@@ -251,6 +251,9 @@
     ctx.restore();
   }
 
+  /** Where along the pitch a ball at height z is drawn: up the screen, as the board is drawn rotated. */
+  const liftedX = (x, z) => x + z * (turned ? 0.7 : -0.7);
+
   /**
    * The ball: a circle with a centre dot. In the air (b.z) it is drawn bigger and
    * lifted up the screen, with its shadow left on the ground.
@@ -262,7 +265,7 @@
       dot(b.x, b.y, BALL_R * Math.max(0.6, 1 - z / 150), theme.ball.line);
       ctx.globalAlpha = 1;
     }
-    const x = b.x + z * (turned ? 0.7 : -0.7); // up the screen: the board is drawn rotated
+    const x = liftedX(b.x, z);
     const r = BALL_R * (1 + z / 80);
     stroke(theme.ball.line);
     ctx.fillStyle = theme.ball.fill;
@@ -339,7 +342,7 @@
 
   window.FootballScene = {
     WIDTH, HEIGHT, FIELD, GOAL_HALF, GOAL_DEPTH, PLAYER_R, BALL_R, posts, TEAMS, ownLine, headingOf,
-    canvas, ctx, scene, circle, drawField, drawGoal, drawPlayer, drawBall, drawNumber, drawScene,
+    canvas, ctx, scene, circle, liftedX, drawNumber, drawScene,
     readTheme, setTheme, theme: () => theme, hooks, toPitch, toClient, setTurned, isTurned,
   };
 })();

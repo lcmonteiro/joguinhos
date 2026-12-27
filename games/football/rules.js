@@ -334,6 +334,6 @@
     },
     match, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
+    endsChanged, winner,
   };
-  Object.assign(window.Football, { endsChanged, winner });
 })();

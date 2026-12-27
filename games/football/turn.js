@@ -174,5 +174,8 @@
     return null;
   }
 
-  F.turn = { create, advance, nudgeBall, faceBall, goalScoredBy, TICK };
+  /** Whether the ball has left the pitch: only a pass, a shot or a ball in the air can. */
+  const wentOut = (run) => Boolean((run.ball || run.hop) && F.ballIsOut());
+
+  F.turn = { create, advance, nudgeBall, faceBall, goalScoredBy, wentOut, TICK };
 })();

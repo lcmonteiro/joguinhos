@@ -143,6 +143,13 @@
     ctx.ellipse(at.x + Math.cos(heading) * shift, at.y + Math.sin(heading) * shift, long, short, heading, 0, Math.PI * 2);
   }
 
+  /** Keeps what is drawn next inside the lines. */
+  function clipToPitch(ctx) {
+    ctx.beginPath();
+    ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
+    ctx.clip();
+  }
+
   /** The circle the other team has to stay out of while a restart is taken. */
   function drawZone() {
     const { zone } = F.match;
@@ -150,9 +157,7 @@
     const ctx = S.ctx;
     const color = S.theme()[F.other(zone.team)].line;
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
-    ctx.clip();
+    clipToPitch(ctx);
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
@@ -178,9 +183,7 @@
       const who = selected === 'ball' ? F.holder() : selected;
       const base = selected !== 'ball' ? F.maxMove(selected) : who ? F.maxKick(who) : MAX_KICK;
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
-      ctx.clip();
+      clipToPitch(ctx);
       ctx.globalAlpha = th.planOpacity * 0.4;
       ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[me].line;
       // No oval for a player with no energy left: he can't go anywhere.
