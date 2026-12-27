@@ -1,7 +1,7 @@
 (function () {
   // The replay of a goal. Every turn played is recorded, and after a goal the last
-  // ones are played again, drawing behind each player and the ball the way they
-  // came, so that by the goal the whole move can be seen. The last picture stays up
+  // ones are played again, leaving a fading wake behind each player and the ball,
+  // so that by the goal the whole move can be seen. The last picture stays up
   // until Continue is pressed.
   //
   // It only changes what is drawn (scene.view in game.js): the match underneath is
@@ -50,36 +50,77 @@
   /** Where a recorded ball is drawn: lifted up the screen when in the air. */
   const lifted = ([x, y, z]) => [x + z * (S.isTurned() ? 0.7 : -0.7), y];
 
-  /** The way something came, over the turns up to frame `last` of clip `index`. */
-  function trail(clips, index, last, pointOf, color, dash) {
-    const ctx = S.ctx;
-    ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.lineWidth = 2.5;
+  const SAMPLE = 5;              // distance between the points a wake is drawn through
+  // The wakes are painted on a layer of their own, so that where a wake runs over
+  // itself or another the colour does not pile up.
+  const layer = document.createElement('canvas').getContext('2d');
+
+  /**
+   * The points something passed by, turn by turn, up to frame `last` of clip
+   * `index`, each with its age: 0 at the start of the move, 1 now.
+   */
+  function wayOf(clips, index, last, pointOf) {
+    let before = 0;              // time played before the clip
+    const parts = [];
     for (let c = 0; c <= index; c++) {
       const { frames } = clips[c];
       const to = c === index ? last : frames.length - 1;
-      const points = frames.slice(0, to + 1).map(pointOf);
-      const [sx, sy] = points[0];
-      if (!points.some(([x, y]) => Math.hypot(x - sx, y - sy) > 4)) continue; // stood still
-      ctx.setLineDash(dash);
-      ctx.beginPath();
-      for (const [x, y] of points) ctx.lineTo(x, y);
-      ctx.stroke();
-      // A dot where each turn's part of the way starts.
-      ctx.setLineDash([]);
-      S.circle(sx, sy, 3.5);
-      ctx.fill();
+      const points = [];
+      for (let k = 0; k <= to; k++) {
+        const [x, y] = pointOf(frames[k]);
+        const prev = points[points.length - 1];
+        if (prev && k < to && Math.hypot(x - prev.x, y - prev.y) < SAMPLE) continue;
+        points.push({ x, y, time: before + frames[k].t });
+      }
+      before += lengthOf(clips[c]);
+      parts.push(points);
+    }
+    const now = before - lengthOf(clips[index]) + clips[index].frames[last].t || 1;
+    for (const points of parts) for (const p of points) p.age = p.time / now;
+    return parts;
+  }
+
+  /**
+   * A wake behind something: thin and faint where the move started, wide and strong
+   * where it is now. `tail` and `head` are the widths at those two ends.
+   */
+  function wake(parts, color, tail, head, strength) {
+    layer.strokeStyle = color;
+    for (const points of parts) {
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1];
+        const b = points[i];
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 0.3) continue; // stood still
+        layer.beginPath();
+        layer.moveTo(a.x, a.y);
+        layer.lineTo(b.x, b.y);
+        layer.lineWidth = tail + (head - tail) * b.age;
+        // Each piece takes the place of what was under it: the newest is on top.
+        layer.globalCompositeOperation = 'destination-out';
+        layer.globalAlpha = 1;
+        layer.stroke();
+        layer.globalCompositeOperation = 'source-over';
+        layer.globalAlpha = strength * (0.2 + 0.8 * b.age);
+        layer.stroke();
+      }
     }
   }
 
   function trails(clips, index, last) {
     const ctx = S.ctx;
     const th = S.theme();
+    const { width, height } = S.canvas;
+    layer.canvas.width = width;  // setting the size also wipes the layer
+    layer.canvas.height = height;
+    layer.setTransform(ctx.getTransform());
+    layer.lineCap = 'round';
+    players.forEach((p, i) => {
+      wake(wayOf(clips, index, last, (f) => f.players[i]), th[p.team].line, 3, S.PLAYER_R * 1.2, 0.55);
+    });
+    wake(wayOf(clips, index, last, (f) => lifted(f.ball)), th.ball.line, 2, S.BALL_R * 1.4, 0.75);
     ctx.save();
-    ctx.globalAlpha = 0.6;
-    players.forEach((p, i) => trail(clips, index, last, (f) => f.players[i], th[p.team].line, []));
-    ctx.globalAlpha = 0.9;
-    trail(clips, index, last, (f) => lifted(f.ball), th.ball.line, [2, 6]);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layer.canvas, 0, 0);
     ctx.restore();
   }
 
