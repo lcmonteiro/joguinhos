@@ -37,6 +37,12 @@ const look = (page) => page.evaluate(() => ({
 /** The goals that change ends and that win, as config.js has them. */
 const goals = (page) => page.evaluate(() => window.FootballConfig.match);
 
+/** Waits for the replay of the goal, skips to its end and continues. */
+const watchReplay = async (page) => {
+  await page.waitForFunction(() => window.Football.replay.stage === 'playing');
+  await page.evaluate(() => { window.FootballPlay.go(); window.FootballPlay.go(); });
+};
+
 const phase = (page, wanted) => page.waitForFunction((p) => window.Football.match.phase === p, wanted);
 
 test('ends change part of the way and the match ends at the winning goal', async () => {
@@ -47,8 +53,9 @@ test('ends change part of the way and the match ends at the winning goal', async
     await scoreFor(page, 'home');
     const at = await look(page);
     assert.strictEqual(at.score.home, n);
-    assert.strictEqual(at.go, n === half ? 'Change ends!' : 'Goal!');
-    assert.strictEqual(at.sign, n === half ? 'Change ends!' : null);
+    assert.strictEqual(at.go, 'Goal!');
+    assert.strictEqual(at.sign, null); // no sign until the replay has been watched
+    await watchReplay(page);
     await phase(page, 'plan');
     assert.strictEqual((await look(page)).turned, n >= half);
   }
@@ -62,6 +69,7 @@ test('ends change part of the way and the match ends at the winning goal', async
   assert.ok(Math.abs(back.x - 100) < 1e-6 && Math.abs(back.y - 100) < 1e-6);
 
   await scoreFor(page, 'home');
+  await watchReplay(page);
   await page.waitForTimeout(1200); // longer than the pause after a goal: nothing restarts
   assert.deepStrictEqual(await look(page), { phase: 'over', score: { home: win, away: 0 }, turned: true, go: 'Play again', middle: 'You win!', sign: 'You win!' });
   await page.click('.go');
@@ -82,6 +90,7 @@ test('online both phones change ends and either can ask to play again', async ()
   for (let n = 1; n <= win; n++) {
     await scoreFor(a, 'away');
     await b.waitForFunction((score) => window.Football.match.score.away === score, n);
+    await watchReplay(a); // the guest never played these turns, so it has no replay
     if (n < win) {
       for (const page of [a, b]) {
         await phase(page, 'plan');

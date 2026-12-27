@@ -36,6 +36,16 @@ window.FootballConfig = {
     OUT_PAUSE: 700,      // ms before the restart after the ball goes out
   },
 
+  // The replay after a goal.
+  replay: {
+    TURNS: 5,            // how many of the last turns are shown again
+    SPEED: 1,            // at 1 the replay takes as long as the turns did
+    STILL: 40,           // time goes by with the distance covered, as if at least this many
+                         // pixels a second: higher is nearer to the pace it was played at
+    GLIDE: 0.5,          // seconds, at most, to glide over to where a restart put everybody
+    EASE: 0.4,           // seconds it takes to get under way and to stop
+  },
+
   // Running.
   run: {
     MAX_MOVE: 150,       // the furthest a player goes in one turn: straight ahead

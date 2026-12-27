@@ -19,6 +19,13 @@
         <span class="who"><i class="has-ball-dot" title="Has the ball" aria-hidden="true"></i><span class="name">CPU</span></span>
       </span>
     </div>
+    <div class="replay-bar" role="group" aria-label="Replay" hidden>
+      <button type="button" class="back-step" aria-label="Step back" title="Step back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7v10M17 7l-6 5 6 5"/></svg></button>
+      <button type="button" class="play-pause"></button>
+      <button type="button" class="next-step" aria-label="Step forward" title="Step forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7v10M7 7l6 5-6 5"/></svg></button>
+      <span class="track" aria-hidden="true"></span>
+      <span class="count" role="status" aria-live="polite"></span>
+    </div>
     <p class="net-status" role="status" aria-live="polite" hidden></p>
     <button type="button" class="go">
       <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg></span>
@@ -26,6 +33,50 @@
       <span class="badge" hidden>0</span>
     </button>`;
   container.appendChild(bar);
+  const transport = bar.querySelector('.replay-bar'); // in place of the score during a replay
+  const playPause = transport.querySelector('.play-pause');
+  const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+  const PLAY = icon('M9 6.5v11l9-5.5z');
+  const PAUSE = icon('M9.5 7v10M14.5 7v10');
+  const track = transport.querySelector('.track');
+
+  /** The line beside the buttons: a piece for each turn, filled as far as it has played. */
+  function replayProgress(index, part) {
+    const { of } = F.replay.turn;
+    if (track.children.length !== of) track.innerHTML = '<i></i>'.repeat(of);
+    [...track.children].forEach((piece, i) => {
+      piece.style.setProperty('--part', i < index ? 1 : i > index ? 0 : part.toFixed(3));
+    });
+  }
+  transport.querySelector('.back-step').addEventListener('click', () => F.replay.step(-1));
+  transport.querySelector('.next-step').addEventListener('click', () => F.replay.step(1));
+  playPause.addEventListener('click', () => F.replay.toggle());
+  // On a keyboard: the arrows step, the space bar plays and pauses.
+  window.addEventListener('keydown', (e) => {
+    if (!F.replay.stage || document.querySelector('dialog[open]')) return;
+    if (e.key === 'ArrowLeft') F.replay.step(-1);
+    else if (e.key === 'ArrowRight') F.replay.step(1);
+    else if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON') F.replay.toggle();
+    else return;
+    e.preventDefault();
+  });
+
+  /** Puts the replay buttons where the score is, or the score back. */
+  function showTransport(on) {
+    bar.querySelector('.scoreboard').hidden = on;
+    transport.hidden = !on;
+    if (!on) return;
+    const playing = F.replay.stage === 'playing';
+    const label = playing ? 'Pause' : 'Play';
+    // Only on a change, so that a press is not lost to a new icon under the finger.
+    if (playPause.title !== label) {
+      playPause.innerHTML = playing ? PAUSE : PLAY;
+      playPause.title = label;
+      playPause.setAttribute('aria-label', label);
+    }
+    const { at, of } = F.replay.turn;
+    transport.querySelector('.count').textContent = `${at}/${of}`;
+  }
   // A big sign over the middle of the pitch: the teams change ends, or somebody won.
   const sign = document.createElement('div');
   sign.className = 'board-sign';
@@ -79,6 +130,9 @@
       side.classList.toggle('has-ball', owner === team);
     }
     const over = phase === 'over';
+    const replay = F.replay.stage;                       // see replay.js
+    const watching = Boolean(replay) && replay !== 'waiting';
+    showTransport(watching);
     const result = !over ? '' : F.winner() === me ? 'You win!' : online ? 'You lose' : 'CPU wins';
     bar.querySelector('.turn').textContent = over ? result : `Turn ${turn}`;
     bar.querySelector(`.team.${me} .name`).textContent = 'You';
@@ -98,28 +152,32 @@
 
     const planning = phase === 'plan';
     const needsPass = planning && !locked && F.passMissing();
-    goButton.disabled = over ? locked : !planning || locked || needsPass;
-    goButton.classList.toggle('ready', planning && !locked && !needsPass && moves > 0);
-    goButton.classList.toggle('goal', phase === 'goal');
+    goButton.disabled = replay ? !watching : over ? locked : !planning || locked || needsPass;
+    goButton.classList.toggle('ready', !replay && planning && !locked && !needsPass && moves > 0);
+    goButton.classList.toggle('goal', !watching && phase === 'goal');
     goButton.classList.toggle('running', phase === 'run' || phase === 'out');
-    goButton.classList.toggle('waiting', planning && (locked || needsPass));
+    goButton.classList.toggle('waiting', !replay && planning && (locked || needsPass));
+    goButton.classList.toggle('replay', watching);
     // The board is only turned at the kick-off, so until then the change is still to come.
     const changing = phase === 'goal' && F.endsChanged() && !S.isTurned();
     const winner = over ? F.winner() : null;
-    showSign(winner ? {
+    // Signs wait until the replay has been watched.
+    showSign(replay ? null : winner ? {
       kind: winner,
       party: winner === me,      // confetti for your own win only
       title: winner === me ? 'You win!' : online ? `${friendName || 'Your friend'} wins` : 'CPU wins',
       score: `${score[winner]} – ${score[F.other(winner)]}`,
       detail: `${winner === 'home' ? 'Blue' : 'Red'} team`,
     } : changing ? { kind: 'change', title: 'Change ends!', detail: 'The teams swap sides' } : null);
-    const label = over ? (offline ? 'Rejoining…' : 'Play again')
+    const label = watching ? (replay === 'holding' ? 'Continue' : 'Skip')
+      : replay ? 'Goal!'
+      : over ? (offline ? 'Rejoining…' : 'Play again')
       : phase === 'run' ? 'Playing' : phase === 'goal' ? (changing ? 'Change ends!' : 'Goal!') : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
     goButton.querySelector('.label').textContent = label;
     const badge = goButton.querySelector('.badge');
     badge.hidden = !goButton.classList.contains('ready');
     badge.textContent = moves;
-    goButton.setAttribute('aria-label', planning && !needsPass
+    goButton.setAttribute('aria-label', !replay && planning && !needsPass
       ? (moves ? `Play ${moves} planned move${moves === 1 ? '' : 's'}` : 'Play the turn with no planned moves')
       : label);
     if (phase !== 'run') goButton.style.setProperty('--progress', 0);
@@ -135,5 +193,5 @@
 
   const setOnline = (on) => bar.classList.toggle('online', on);
 
-  F.controls = { update, progress, showScorer, setOnline };
+  F.controls = { update, progress, replayProgress, showScorer, setOnline };
 })();

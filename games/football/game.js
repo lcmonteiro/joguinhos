@@ -311,6 +311,8 @@
   }
 
   function drawScene() {
+    const view = scene.view;     // a replay (replay.js): drawn instead of the match
+    const shown = view || scene;
     ctx.save();
     ctx.translate(HEIGHT, 0);
     ctx.rotate(Math.PI / 2);
@@ -321,10 +323,11 @@
     drawField();
     drawGoal(-1);
     drawGoal(1);
-    hooks.under();
-    for (const p of scene.players) drawPlayer(p);
-    drawBall(scene.ball);
-    hooks.over();
+    if (view) view.under();
+    else hooks.under();
+    for (const p of shown.players) drawPlayer(p);
+    drawBall(shown.ball);
+    if (!view) hooks.over();
     ctx.restore();
   }
 
