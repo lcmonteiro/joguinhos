@@ -232,6 +232,7 @@
 .go.waiting { --go-bg: var(--score-muted); }
 .go.running .icon, .go.waiting .icon, .go.goal .icon { display: none; }
 .go.goal { --go-bg: #f5b301; --go-text: #1f1600; }
+.go.replay .icon { display: none; }
 .go:focus-visible { outline: 3px solid var(--select-line); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: no-preference) {

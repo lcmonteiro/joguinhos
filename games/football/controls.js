@@ -79,8 +79,10 @@
       side.classList.toggle('has-ball', owner === team);
     }
     const over = phase === 'over';
+    const replay = F.replay.stage;                       // see replay.js
+    const watching = replay === 'playing' || replay === 'holding';
     const result = !over ? '' : F.winner() === me ? 'You win!' : online ? 'You lose' : 'CPU wins';
-    bar.querySelector('.turn').textContent = over ? result : `Turn ${turn}`;
+    bar.querySelector('.turn').textContent = watching ? 'Replay' : over ? result : `Turn ${turn}`;
     bar.querySelector(`.team.${me} .name`).textContent = 'You';
     bar.querySelector(`.team.${F.other(me)} .name`).textContent = !online ? 'CPU'
       : friendReady ? 'Ready ✓' : friendName || 'Friend';
@@ -98,28 +100,32 @@
 
     const planning = phase === 'plan';
     const needsPass = planning && !locked && F.passMissing();
-    goButton.disabled = over ? locked : !planning || locked || needsPass;
-    goButton.classList.toggle('ready', planning && !locked && !needsPass && moves > 0);
-    goButton.classList.toggle('goal', phase === 'goal');
+    goButton.disabled = replay ? !watching : over ? locked : !planning || locked || needsPass;
+    goButton.classList.toggle('ready', !replay && planning && !locked && !needsPass && moves > 0);
+    goButton.classList.toggle('goal', !watching && phase === 'goal');
     goButton.classList.toggle('running', phase === 'run' || phase === 'out');
-    goButton.classList.toggle('waiting', planning && (locked || needsPass));
+    goButton.classList.toggle('waiting', !replay && planning && (locked || needsPass));
+    goButton.classList.toggle('replay', watching);
     // The board is only turned at the kick-off, so until then the change is still to come.
     const changing = phase === 'goal' && F.endsChanged() && !S.isTurned();
     const winner = over ? F.winner() : null;
-    showSign(winner ? {
+    // Signs wait until the replay has been watched.
+    showSign(replay ? null : winner ? {
       kind: winner,
       party: winner === me,      // confetti for your own win only
       title: winner === me ? 'You win!' : online ? `${friendName || 'Your friend'} wins` : 'CPU wins',
       score: `${score[winner]} – ${score[F.other(winner)]}`,
       detail: `${winner === 'home' ? 'Blue' : 'Red'} team`,
     } : changing ? { kind: 'change', title: 'Change ends!', detail: 'The teams swap sides' } : null);
-    const label = over ? (offline ? 'Rejoining…' : 'Play again')
+    const label = watching ? (replay === 'playing' ? 'Skip' : 'Continue')
+      : replay ? 'Goal!'
+      : over ? (offline ? 'Rejoining…' : 'Play again')
       : phase === 'run' ? 'Playing' : phase === 'goal' ? (changing ? 'Change ends!' : 'Goal!') : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
     goButton.querySelector('.label').textContent = label;
     const badge = goButton.querySelector('.badge');
     badge.hidden = !goButton.classList.contains('ready');
     badge.textContent = moves;
-    goButton.setAttribute('aria-label', planning && !needsPass
+    goButton.setAttribute('aria-label', !replay && planning && !needsPass
       ? (moves ? `Play ${moves} planned move${moves === 1 ? '' : 's'}` : 'Play the turn with no planned moves')
       : label);
     if (phase !== 'run') goButton.style.setProperty('--progress', 0);

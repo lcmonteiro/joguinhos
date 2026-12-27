@@ -98,6 +98,10 @@
 
   /** Guest: take the host's result. Also puts back a match this page had left. */
   function applyState(msg) {
+    // A turn still playing here is recorded to its end before the result replaces it.
+    if (match.run) F.replay.finish(match.run);
+    // The host started a new match while this phone was still watching the last goal.
+    if (F.replay.stage && !msg.score.home && !msg.score.away) F.replay.clear();
     msg.pos.forEach(([x, y], i) => { players[i].x = x; players[i].y = y; });
     ball.x = msg.ball[0]; ball.y = msg.ball[1];
     msg.headings?.forEach((h, i) => { players[i].heading = h; });
@@ -118,8 +122,10 @@
       hostHold = false;
       match.selected = null;
     }
-    // After a goal the teams only change ends at the kick-off.
-    if (msg.phase !== 'goal') S.setTurned(F.endsChanged());
+    if (msg.scorer) F.replay.start(null, window.FootballConfig.time.GOAL_PAUSE);
+    // After a goal the teams only change ends at the kick-off, and never in the middle
+    // of a replay (it turns when that is over).
+    if (msg.phase !== 'goal' && !F.replay.stage) S.setTurned(F.endsChanged());
     F.controls.showScorer(msg.scorer);
     F.controls.update();
     S.drawScene();

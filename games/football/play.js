@@ -71,12 +71,22 @@
     const won = Boolean(F.winner());
     match.phase = won ? 'over' : 'goal';
     match.pending = F.other(team);
+    // First the move is seen again; the kick-off, or the end of the match, comes after.
+    const replaying = F.replay.start(won ? null : afterReplay, GOAL_PAUSE);
     controls.update();
     controls.showScorer(team);
     sync.sendState(team);
-    if (won) return;             // the match ends here, until somebody asks to play again
-    // Longer when the teams are about to change ends (the board has not turned yet).
-    resumeAfter(F.endsChanged() && !S.isTurned() ? CHANGE_PAUSE : GOAL_PAUSE);
+    // Without one, the match ends here, or restarts after a pause, longer when the
+    // teams are about to change ends (the board has not turned yet).
+    if (!replaying && !won) resumeAfter(changing() ? CHANGE_PAUSE : GOAL_PAUSE);
+  }
+
+  const changing = () => F.endsChanged() && !S.isTurned();
+
+  /** The kick-off once the replay has been watched, with time to read the change of ends. */
+  function afterReplay() {
+    if (changing()) resumeAfter(CHANGE_PAUSE);
+    else restartNow();
   }
 
   /** Steps the turn by dt and redraws. Returns true when the turn is over. */
@@ -89,6 +99,7 @@
     let lostBy = null;           // the team that put the ball out
     while (!over && !scorer && !lostBy && run.t < Math.min(run.clock, run.end) - 1e-9) {
       over = Turn.advance(run, Turn.TICK);
+      F.replay.record(run);
       if (guest) continue;
       scorer = Turn.goalScoredBy();
       // Only a pass, a shot or a ball in the air can leave the pitch.
@@ -137,6 +148,8 @@
   }
 
   function go() {
+    // During a replay the button (and Enter) moves it on.
+    if (F.replay.stage) { F.replay.next(); return true; }
     if (match.phase === 'over') return again();
     if (match.phase !== 'plan' || match.locked || F.passMissing()) return false;
     // Online both players plan, press Go, and the turn starts when both have.
@@ -162,6 +175,7 @@
     match.locked = false;
     match.offline = false;
     sync.reset();
+    F.replay.clear();
     match.score.home = 0; match.score.away = 0;
     match.turn = 1;
     match.phase = 'plan';

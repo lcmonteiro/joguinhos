@@ -78,7 +78,7 @@
   S.canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
   S.canvas.addEventListener('pointerdown', (e) => {
-    if (drag || F.match.phase !== 'plan' || F.match.locked) return;
+    if (drag || F.match.phase !== 'plan' || F.match.locked || F.replay.stage) return;
     const pt = S.toPitch(e.clientX, e.clientY);
     // The press may be on a piece where it is now, or on the spot it is planned to reach.
     const piece = pick(pt);
