@@ -20,9 +20,10 @@
       </span>
     </div>
     <div class="replay-bar" role="group" aria-label="Replay" hidden>
-      <button type="button" class="back-step" aria-label="Step back" title="Step back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M19 5.5v13L10 12z"/></svg></button>
+      <button type="button" class="back-step" aria-label="Step back" title="Step back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7v10M17 7l-6 5 6 5"/></svg></button>
       <button type="button" class="play-pause"></button>
-      <button type="button" class="next-step" aria-label="Step forward" title="Step forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M5 5.5v13l9-6.5z"/></svg></button>
+      <button type="button" class="next-step" aria-label="Step forward" title="Step forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7v10M7 7l6 5-6 5"/></svg></button>
+      <span class="track" aria-hidden="true"></span>
       <span class="count" role="status" aria-live="polite"></span>
     </div>
     <p class="net-status" role="status" aria-live="polite" hidden></p>
@@ -35,8 +36,18 @@
   const transport = bar.querySelector('.replay-bar'); // in place of the score during a replay
   const playPause = transport.querySelector('.play-pause');
   const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-  const PLAY = icon('M7 4.5v15l13-7.5z');
-  const PAUSE = icon('M8 5v14M16 5v14');
+  const PLAY = icon('M9 6.5v11l9-5.5z');
+  const PAUSE = icon('M9.5 7v10M14.5 7v10');
+  const track = transport.querySelector('.track');
+
+  /** The line beside the buttons: a piece for each turn, filled as far as it has played. */
+  function replayProgress(index, part) {
+    const { of } = F.replay.turn;
+    if (track.children.length !== of) track.innerHTML = '<i></i>'.repeat(of);
+    [...track.children].forEach((piece, i) => {
+      piece.style.setProperty('--part', i < index ? 1 : i > index ? 0 : part.toFixed(3));
+    });
+  }
   transport.querySelector('.back-step').addEventListener('click', () => F.replay.step(-1));
   transport.querySelector('.next-step').addEventListener('click', () => F.replay.step(1));
   playPause.addEventListener('click', () => F.replay.toggle());
@@ -182,5 +193,5 @@
 
   const setOnline = (on) => bar.classList.toggle('online', on);
 
-  F.controls = { update, progress, showScorer, setOnline };
+  F.controls = { update, progress, replayProgress, showScorer, setOnline };
 })();

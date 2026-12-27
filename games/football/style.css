@@ -234,47 +234,79 @@
 .go.goal { --go-bg: #f5b301; --go-text: #1f1600; }
 .go.replay .icon { display: none; }
 
-/* During a replay: step back, play or pause, step forward, where the score was. They
-   are kept quiet, so that the pitch stays the thing to look at. */
+/* During a replay: a slim capsule where the score was, with step back, play or pause,
+   step forward and a line showing how far the move has got. Kept quiet, so that the
+   pitch stays the thing to look at. */
 .scoreboard[hidden], .replay-bar[hidden] { display: none; }
+.replay-bar, .go.replay {
+  box-sizing: border-box;
+  height: 2.75rem;
+  border: 1px solid color-mix(in srgb, var(--score-muted) 22%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--score-bg) 70%, transparent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
 .replay-bar {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
+  padding: 0 1.1rem 0 0.3rem;
   color: var(--score-muted);
 }
 .replay-bar button {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 2.75rem;   /* big enough for a finger, though little is drawn */
-  height: 2.75rem;
+  width: 2.35rem;
+  height: 2.6rem;   /* big enough for a finger, though little is drawn */
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 999px;
   background: none;
   box-shadow: none;
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
+  transition: color 0.15s;
 }
-.replay-bar button:active { background: color-mix(in srgb, var(--score-muted) 18%, transparent); }
+.replay-bar button:hover, .replay-bar button:active { color: var(--select-line); }
 .replay-bar button:focus-visible { outline: 2px solid var(--select-line); outline-offset: -2px; }
-.replay-bar svg { width: 1.1rem; height: 1.1rem; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.replay-bar .count { min-width: 2.5rem; text-align: center; font: 600 0.75rem/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-/* Skip and Continue are quiet too: an outline rather than the big Go button. */
-.go.replay {
-  background: none;
-  border: 1.5px solid color-mix(in srgb, var(--score-muted) 45%, transparent);
-  color: var(--score-muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-  box-shadow: none;
+.replay-bar svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Play sits in a fine ring, a little apart from the two steps. */
+.replay-bar .play-pause svg {
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  padding: 0.25rem;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 50%;
 }
-.go.replay:active:not(:disabled) { box-shadow: none; }
+.replay-bar .track { display: flex; flex: 1; gap: 4px; margin-left: 0.6rem; }
+.replay-bar .track i {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background:
+    linear-gradient(currentColor, currentColor) no-repeat 0 0 / calc(var(--part, 0) * 100%) 100%,
+    color-mix(in srgb, currentColor 25%, transparent);
+}
+/* The turn in numbers is for screen readers: the line shows it. */
+.replay-bar .count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Skip and Continue match the capsule, in place of the big Go button. */
+.go.replay {
+  width: 6.4rem;
+  min-height: 0;
+  margin: 0;
+  background-image: none;
+  color: var(--score-muted);
+  font: 600 0.85rem/1 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.go.replay:hover { color: var(--select-line); }
+.go.replay:active:not(:disabled) { transform: none; box-shadow: none; }
 .go:focus-visible { outline: 3px solid var(--select-line); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: no-preference) {

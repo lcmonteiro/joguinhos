@@ -159,6 +159,7 @@
       ball: { r: ball.r, x: frame.ball[0], y: frame.ball[1], z: frame.ball[2] },
       under: () => trails(clips, index, last),
     };
+    F.controls.replayProgress(index, Math.min(1, t / (lengthOf(clip) || 1)));
     S.drawScene();
   }
 
