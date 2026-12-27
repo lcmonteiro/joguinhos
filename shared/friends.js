@@ -687,7 +687,7 @@
     url.searchParams.set('name', profile.nick);
     const button = e.currentTarget;
     if (navigator.share) {
-      try { await navigator.share({ title: 'Joguinhos', text: `Add me on Joguinhos! My code is ${profile.id}`, url: url.href }); } catch (err) { /* cancelled */ }
+      try { await navigator.share({ title: 'Little Games', text: `Add me on Little Games! My code is ${profile.id}`, url: url.href }); } catch (err) { /* cancelled */ }
       return;
     }
     try { await navigator.clipboard.writeText(url.href); button.textContent = 'Link copied ✓'; }
