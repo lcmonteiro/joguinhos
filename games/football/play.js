@@ -102,8 +102,7 @@
       F.replay.record(run);
       if (guest) continue;
       scorer = Turn.goalScoredBy();
-      // Only a pass, a shot or a ball in the air can leave the pitch.
-      if (!scorer && (run.ball || run.hop) && F.ballIsOut()) lostBy = run.hop?.touch ?? run.ball?.passer?.team;
+      if (!scorer && Turn.wentOut(run)) lostBy = run.hop?.touch ?? run.ball?.passer?.team;
     }
     controls.progress(run.t / run.end);
     // The online guest only shows the turn; the host decides the result and sends it.
@@ -191,12 +190,11 @@
   controls.update();
   S.drawScene();
 
-  // The planning and turn functions, for tests, online.js and building on.
+  // The planning and turn functions, for tests and building on.
   window.FootballPlay = {
     go, playInstant, step,
     pick: F.input.pick, holder: F.holder,
-    startOnline: sync.start, stopOnline: sync.stop, restoreOnline: sync.restore, snapshot: sync.snapshot, pauseOnline: sync.pause, resumeOnline: sync.resume, receive: sync.receive,
-    get online() { return match.online; },
+    stopOnline: sync.stop,
     setPlayerPlan: F.setPlayerPlan, setBallPlan: F.setBallPlan,
     limitPlayer: F.limitPlayer, limitBall: F.limitBall, planCpu: F.bot.plan,
     select(sel) { match.selected = sel; S.drawScene(); },

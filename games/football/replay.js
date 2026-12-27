@@ -34,7 +34,7 @@
       players: players.map((p) => [p.x, p.y, S.headingOf(p)]),
       ball: [ball.x, ball.y, ball.z],
     });
-    clip.done = Boolean(F.turn.goalScoredBy()) || Boolean((run.ball || run.hop) && F.ballIsOut());
+    clip.done = Boolean(F.turn.goalScoredBy()) || F.turn.wentOut(run);
     return clip.done;
   }
 
@@ -49,7 +49,7 @@
   // --- Drawing --------------------------------------------------------------
 
   /** Where a recorded ball is drawn: lifted up the screen when in the air. */
-  const lifted = ([x, y, z]) => [x + z * (S.isTurned() ? 0.7 : -0.7), y];
+  const lifted = ([x, y, z]) => [S.liftedX(x, z), y];
 
   const SAMPLE = 5;              // distance between the points a wake is drawn through
   // The wakes are painted on a layer of their own, so that where a wake runs over

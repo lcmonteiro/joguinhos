@@ -98,6 +98,11 @@
     return hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${n}|${from}|${to}`)));
   }
 
+  /** The three lists that change together when somebody is added or turned down. */
+  function saveLists() {
+    save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
+  }
+
   function setNick(raw) {
     const nick = clean(raw);
     if (!nick) return false;
@@ -116,7 +121,7 @@
     if (!friend(id)) friends.push({ id, nick: clean(nick || asked?.nick) });
     requests = requests.filter((r) => r.id !== id);
     ignored = ignored.filter((x) => x !== id);
-    save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
+    saveLists();
     beat();
     render();
     return true;
@@ -132,7 +137,7 @@
       save(KEY.keys, keys);
       seen.delete(id);
     }
-    save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
+    saveLists();
     send(id, { t: 'bye' }, true);
     render();
   }
