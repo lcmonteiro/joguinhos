@@ -55,6 +55,10 @@
     // A shot is hit as hard as the longest kick, however near the goal is, so it
     // gets there before the turn is over.
     if (run.ball) run.ball.boost = run.ball.shot ? run.reach / Math.max(1, dist(ball, ballPlan)) : 1;
+    // A pass or shot decides who is offside; a player keeping the ball ends it.
+    if (ballPlan && owner) F.match.offside = F.match.noOffside ? [] : F.offside.positions(owner);
+    else if (owner) F.match.offside = [];
+    F.match.noOffside = false;
     // A player on the ball takes it with him, unless a pass or shot was planned.
     if (owner && !ballPlan) run.dribble = F.dribble.start(run, owner);
     // Running tires and resting restores, by what was planned: being pushed or pulled
@@ -101,6 +105,7 @@
       // The ball stops when it meets a player, other than the one who played it,
       // unless they meet so hard that it flies up.
       const hit = firstHit(ball, x, y, players.filter((p) => p !== b.passer || b.rebounded));
+      if (hit) F.offside.touched(run, hit);
       if (!hit) { ball.x = x; ball.y = y; }
       else if (!F.bounce.fromKick(run, hit, { x: (x - ball.x) / dt, y: (y - ball.y) / dt }, velocity.get(hit))) b.stopped = true;
     }
@@ -114,9 +119,10 @@
       if (winner && (winner !== run.ball?.passer || run.ball.rebounded)) run.dribble = F.dribble.start(run, winner);
     }
 
+    F.offside.check(run);
     face(run, before, dt);
 
-    const over = run.t >= run.end;
+    const over = run.t >= run.end || Boolean(run.offside);
     if (over) F.match.zone = null; // the restart has been played
     return over;
   }

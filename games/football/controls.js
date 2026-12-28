@@ -103,7 +103,7 @@
     sign.hidden = !what;
     if (!what) return;
     // Only on a new sign, so that the icon's movement is not started again.
-    if (sign.dataset.kind !== what.kind) sign.querySelector('.icon').innerHTML = what.kind === 'change' ? SWAP : '🏆';
+    if (sign.dataset.kind !== what.kind) sign.querySelector('.icon').innerHTML = what.kind === 'change' ? SWAP : what.kind === 'offside' ? '🚩' : '🏆';
     sign.dataset.kind = what.kind;
     sign.classList.toggle('party', Boolean(what.party));
     sign.querySelector('.score').textContent = what.score || '';
@@ -120,7 +120,7 @@
 
   /** Shows the score, who has the ball, the turn and what the Go button can do now. */
   function update() {
-    const { plans, ballPlan, phase, turn, score, online, locked, offline, me, friendName } = F.match;
+    const { plans, ballPlan, phase, turn, score, online, locked, offline, me, friendName, call, pending } = F.match;
     const friendReady = F.sync.friendReady();
     const moves = plans.size + (ballPlan ? 1 : 0);
     const owner = F.holder()?.team;
@@ -145,7 +145,7 @@
       : phase === 'run' ? 'Playing the turn…'
       : phase === 'goal' ? 'Goal!'
       : over ? 'Full time'
-      : phase === 'out' ? 'Out!'
+      : phase === 'out' ? (call ? 'Offside!' : 'Out!')
       : locked ? 'Waiting for your friend…'
       : friendReady ? 'Your friend is ready. Press Go!'
       : 'Plan your moves, then press Go';
@@ -168,11 +168,13 @@
       title: winner === me ? 'You win!' : online ? `${friendName || 'Your friend'} wins` : 'CPU wins',
       score: `${score[winner]} – ${score[F.other(winner)]}`,
       detail: `${winner === 'home' ? 'Blue' : 'Red'} team`,
-    } : changing ? { kind: 'change', title: 'Change ends!', detail: 'The teams swap sides' } : null);
+    } : changing ? { kind: 'change', title: 'Change ends!', detail: 'The teams swap sides' }
+      : call ? { kind: 'offside', title: 'Offside!', detail: `Free kick to the ${pending === 'home' ? 'blue' : 'red'} team` }
+      : null);
     const label = watching ? (replay === 'holding' ? 'Continue' : 'Skip')
       : replay ? 'Goal!'
       : over ? (offline ? 'Rejoining…' : 'Play again')
-      : phase === 'run' ? 'Playing' : phase === 'goal' ? (changing ? 'Change ends!' : 'Goal!') : phase === 'out' ? 'Out!' : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
+      : phase === 'run' ? 'Playing' : phase === 'goal' ? (changing ? 'Change ends!' : 'Goal!') : phase === 'out' ? (call ? 'Offside!' : 'Out!') : offline ? 'Rejoining…' : locked ? 'Waiting…' : needsPass ? 'Pass first' : 'Go';
     goButton.querySelector('.label').textContent = label;
     const badge = goButton.querySelector('.badge');
     badge.hidden = !goButton.classList.contains('ready');

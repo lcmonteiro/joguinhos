@@ -20,6 +20,7 @@ The computer plays red. It decides after you press **Go** and sees only where ev
 4. Otherwise he passes to a free team-mate further forward.
 5. Under pressure, he also passes sideways or back.
 6. With no pass, he runs with the ball into free space.
+7. Nobody passes to a team-mate who is offside, or is sent beyond the offside line.
 
 ### Energy
 

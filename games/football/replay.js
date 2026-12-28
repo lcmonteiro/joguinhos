@@ -20,7 +20,7 @@
 
   /**
    * Notes where everything is in the turn being played. Call after each step of it.
-   * Returns true once the ball is in a goal or out, where the recording stops.
+   * Returns true once the ball is in a goal or out, or on an offside, where the recording stops.
    */
   function record(run) {
     let clip = history[history.length - 1];
@@ -34,7 +34,7 @@
       players: players.map((p) => [p.x, p.y, S.headingOf(p)]),
       ball: [ball.x, ball.y, ball.z],
     });
-    clip.done = Boolean(F.turn.goalScoredBy()) || F.turn.wentOut(run);
+    clip.done = Boolean(F.turn.goalScoredBy()) || F.turn.wentOut(run) || Boolean(run.offside);
     return clip.done;
   }
 

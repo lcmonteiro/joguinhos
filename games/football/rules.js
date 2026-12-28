@@ -40,6 +40,9 @@
     selected: null,              // a player, 'ball' or null
     throwIn: null,               // the player about to take a throw-in, ball on his head
     kicker: null,                // the player about to take a kick-off: the ball has to be passed
+    offside: [],                 // who was in an offside position when the ball was last passed
+    noOffside: false,            // the next turn takes a throw-in, goal kick or corner
+    call: null,                  // { x, y }: where an offside was, during the pause after it
     zone: null,                  // { x, y, team }: for a restart turn, only `team` may come near
     pending: null,               // the team that restarts after the pause for a goal or a ball out
     run: null,                   // the turn being played out (see turn.js)
@@ -250,6 +253,9 @@
     S.setTurned(endsChanged());
     match.throwIn = null;
     match.zone = null;
+    match.offside = [];
+    match.noOffside = false;
+    match.call = null;
     ball.z = 0;
     ball.x = FIELD.cx;
     ball.y = FIELD.cy;
@@ -269,8 +275,14 @@
    * throw-in: the closest player stands at the line, facing straight in, with the ball
    * on his head. Behind its own end line its keeper takes a goal kick, and elsewhere
    * the closest player plays it. Opponents stand off.
+   *
+   * With `freeKick`, a spot on the pitch, it is a free kick from there (an offside).
    */
-  function restart(team) {
+  function restart(team, freeKick = null) {
+    if (freeKick) Object.assign(ball, clampToPitch(freeKick.x, freeKick.y, B));
+    match.offside = [];
+    match.noOffside = !freeKick; // every restart after a ball out is free of offside
+    match.call = null;
     ball.z = 0;
     match.throwIn = null;
     match.kicker = null;
@@ -297,9 +309,10 @@
       taker = nearest(mine.filter((p) => !p.keeper), ball.x, ball.y);
     }
     window.Football.posts.clear(); // out just beside a post, it is played from next to it
-    // He stands on the pitch side of the ball (on his own goal's side for a goal kick).
+    // He stands on the pitch side of the ball (on his own goal's side for a goal kick
+    // or a free kick).
     if (!sideLine) {
-      const to = ownEnd ? { x: ownLine(team), y: FIELD.cy } : { x: FIELD.cx, y: FIELD.cy };
+      const to = ownEnd || freeKick ? { x: ownLine(team), y: FIELD.cy } : { x: FIELD.cx, y: FIELD.cy };
       const len = dist(ball, to) || 1;
       Object.assign(taker, clampToPitch(
         ball.x + ((to.x - ball.x) / len) * (CONTACT + 1),
