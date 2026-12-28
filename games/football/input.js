@@ -167,11 +167,11 @@
     ctx.restore();
   }
 
-  /** While you pass or shoot: the line your team-mates have to be behind. */
+  /** While the ball is pressed and a team-mate is offside: the line he is beyond. */
   function drawOffsideLine() {
-    const { phase, selected, ballPlan, me, noOffside } = F.match;
-    if (phase !== 'plan' || noOffside || F.holder()?.team !== me) return;
-    if (selected !== 'ball' && !ballPlan) return;
+    const { phase, selected, me, noOffside } = F.match;
+    if (phase !== 'plan' || selected !== 'ball' || noOffside) return;
+    if (!F.offside.positions(F.holder()).length) return;
     const ctx = S.ctx;
     const x = F.offside.line(me);
     ctx.save();

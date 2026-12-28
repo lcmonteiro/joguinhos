@@ -60,3 +60,27 @@ test('there is no offside from a throw-in, goal kick or corner', async () => {
   const page = await site.phone(site.GAME);
   assert.deepStrictEqual(await passTo(page, 640, { noOffside: true }), { phase: 'plan', call: false, sign: null });
 });
+
+test('the line shows only while the ball is pressed with a team-mate offside', async () => {
+  const page = await site.phone(site.GAME);
+  const dashes = (x, selected) => page.evaluate(({ x, selected }) => {
+    const F = window.Football;
+    const S = window.FootballScene;
+    F.match.kicker = null;
+    S.scene.players.forEach((p, i) => Object.assign(p, { x: 80 + i * 40, y: p.team === 'home' ? 30 : 490 }));
+    Object.assign(S.scene.players[6], { x: 600 });
+    Object.assign(S.scene.players[5], { x: 740 });
+    Object.assign(S.scene.players[3], { x: 420, y: 260, heading: 0 });
+    Object.assign(S.scene.players[4], { x, y: 260 });
+    Object.assign(S.scene.ball, { x: 442, y: 260 });
+    let drawn = false; // the line is the only thing dashed like this
+    const set = S.ctx.setLineDash;
+    S.ctx.setLineDash = (d) => { if (String(d) === '2,6') drawn = true; set.call(S.ctx, d); };
+    window.FootballPlay.select(selected);
+    S.ctx.setLineDash = set;
+    return drawn;
+  }, { x, selected });
+  assert.strictEqual(await dashes(640, 'ball'), true);
+  assert.strictEqual(await dashes(640, null), false);
+  assert.strictEqual(await dashes(560, 'ball'), false);
+});
