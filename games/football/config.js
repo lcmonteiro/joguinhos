@@ -34,6 +34,7 @@ window.FootballConfig = {
     CHANGE_PAUSE: 2500,  // ...and after the goal that makes the teams change ends, with a sign up
     TURN_ROUND: 900,     // ms the board takes to swing round when they do
     OUT_PAUSE: 700,      // ms before the restart after the ball goes out
+    OFFSIDE_PAUSE: 2000, // ...and after an offside, with a sign up
   },
 
   // The replay after a goal.

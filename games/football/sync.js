@@ -60,6 +60,9 @@
       throwIn: players.indexOf(match.throwIn), // -1 when there is none
       kicker: players.indexOf(match.kicker),
       zone: match.zone,
+      offside: match.offside.map((p) => players.indexOf(p)),
+      noOffside: match.noOffside,
+      call: match.call,
       pending: match.pending, // who restarts after a goal or the ball going out
       score, turn, phase, scorer, resumed,
     };
@@ -116,6 +119,9 @@
     match.throwIn = players[msg.throwIn] || null;
     match.kicker = players[msg.kicker] || null;
     match.zone = msg.zone || null;
+    match.offside = (msg.offside || []).map((i) => players[i]);
+    match.noOffside = Boolean(msg.noOffside);
+    match.call = msg.call || null;
     if (msg.phase === 'plan') {
       if (!keepPlans) F.clearPlans();
       match.locked = false;

@@ -14,7 +14,7 @@
   const S = window.FootballScene;
   const match = F.match;
   const { turn: Turn, controls, sync } = F;
-  const { GOAL_PAUSE, CHANGE_PAUSE, OUT_PAUSE } = window.FootballConfig.time;
+  const { GOAL_PAUSE, CHANGE_PAUSE, OUT_PAUSE, OFFSIDE_PAUSE } = window.FootballConfig.time;
 
   let pauseTimer;                // the restart waiting for that pause to end
 
@@ -47,7 +47,7 @@
     if (match.phase === 'goal') {
       F.kickoff(match.pending);
       controls.showScorer(null);
-    } else F.restart(match.pending);
+    } else F.restart(match.pending, match.call);
     nextTurn();
     S.drawScene();
   }
@@ -56,13 +56,20 @@
   const resumeAfter = (pause) => { pauseTimer = setTimeout(restartNow, pause); };
 
   /** The ball went out: a short pause, then the other team restarts near the spot. */
-  function out(team) {
+  function out(team, pause = OUT_PAUSE) {
     match.run = null;
     match.phase = 'out';
     match.pending = team;
     controls.update();
     sync.sendState();
-    resumeAfter(OUT_PAUSE);
+    resumeAfter(pause);
+  }
+
+  /** `p` was offside: a sign, then a free kick to the other team where he was. */
+  function offside(p) {
+    match.call = { x: p.x, y: p.y };
+    S.scene.ball.z = 0;
+    out(F.other(p.team), OFFSIDE_PAUSE);
   }
 
   function goal(team) {
@@ -101,13 +108,15 @@
       over = Turn.advance(run, Turn.TICK);
       F.replay.record(run);
       if (guest) continue;
+      if (run.offside) break;
       scorer = Turn.goalScoredBy();
       if (!scorer && Turn.wentOut(run)) lostBy = run.hop?.touch ?? run.ball?.passer?.team;
     }
     controls.progress(run.t / run.end);
     // The online guest only shows the turn; the host decides the result and sends it.
     if (!guest) {
-      if (scorer) { goal(scorer); over = true; }
+      if (run.offside) offside(run.offside);
+      else if (scorer) { goal(scorer); over = true; }
       else if (lostBy) { out(F.other(lostBy)); over = true; }
       else if (over) finishTurn();
     }
@@ -173,6 +182,7 @@
     match.run = null;
     match.locked = false;
     match.offline = false;
+    match.call = null;
     sync.reset();
     F.replay.clear();
     match.score.home = 0; match.score.away = 0;

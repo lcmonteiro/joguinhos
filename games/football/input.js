@@ -167,8 +167,25 @@
     ctx.restore();
   }
 
+  /** While the ball is pressed and a team-mate is offside: the line he is beyond. */
+  function drawOffsideLine() {
+    const { phase, selected, me, noOffside } = F.match;
+    if (phase !== 'plan' || selected !== 'ball' || noOffside) return;
+    if (!F.offside.positions(F.holder()).length) return;
+    const ctx = S.ctx;
+    const x = F.offside.line(me);
+    ctx.save();
+    ctx.strokeStyle = S.theme()[F.other(me)].line;
+    ctx.globalAlpha = 0.6;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([2, 6]);
+    ctx.beginPath(); ctx.moveTo(x, FIELD.top); ctx.lineTo(x, FIELD.bottom); ctx.stroke();
+    ctx.restore();
+  }
+
   hooks.under = function () {
     drawZone();
+    drawOffsideLine();
     const { phase, selected, plans, ballPlan, me } = F.match;
     if (phase !== 'plan') return;
     const ctx = S.ctx;

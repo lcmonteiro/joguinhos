@@ -58,7 +58,10 @@
     const others = field.filter((p) => p !== owner && p !== receiver);
     // Where team-mates will be: each new run keeps away from these.
     const taken = [owner, ...(receiver ? [receiver] : [])];
-    for (const [p, place] of assign(others, bigHouse(others.length, turn.settings.wing))) {
+    // Nobody is sent beyond the offside line (red attacks to the left).
+    const line = F.offside.line(F.bot.team);
+    const places = bigHouse(others.length, turn.settings.wing).map((at) => ({ x: Math.max(at.x, line), y: at.y }));
+    for (const [p, place] of assign(others, places)) {
       const spot = intoSpace(p, place, taken);
       setPlayerPlan(p, spot.x, spot.y);
       taken.push(spot);
@@ -71,7 +74,8 @@
   function bestPass({ owner, field, settings }, ok = () => true) {
     let best = null;
     for (const r of field) {
-      if (r === owner) continue;
+      // Not to one who is offside (there is none from a throw-in or goal kick).
+      if (r === owner || (!F.match.noOffside && F.offside.beyond(r))) continue;
       const to = F.match.plans.get(r) || { x: r.x, y: r.y };
       const gain = ball.x - to.x; // how much nearer the goal
       const free = room(to);
