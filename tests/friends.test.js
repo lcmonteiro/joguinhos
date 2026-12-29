@@ -54,6 +54,19 @@ describe('friends', { timeout: 600000 }, () => {
     await a.waitForSelector(`${FRIENDS} li.request`);
   });
 
+  it('keeps a log of the connections, with no keys in it', async () => {
+    const { a, b } = await pair();
+    await b.close();
+    await a.waitForFunction(() => localStorage.getItem('joguinhos:log').includes('Rui: Offline'));
+    await h.openFriends(a);
+    await a.click(`${FRIENDS} .log summary`);
+    await a.waitForFunction(() => document.querySelector('.log textarea').value.includes('Rui: Offline'));
+    const text = await a.inputValue(`${FRIENDS} .log textarea`);
+    assert.match(text, /connection open/);
+    assert.match(text, /Rui: Online/);
+    for (const { key } of Object.values(await h.stored(a, 'keys'))) assert.ok(!text.includes(key));
+  });
+
   it('shows a friend offline once they close the page', async () => {
     const { a, b } = await pair();
     await b.close();

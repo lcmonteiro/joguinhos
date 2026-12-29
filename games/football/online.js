@@ -74,6 +74,7 @@
     const on = inMatch();
     connected.hidden = !on;
     leaveBtn.hidden = !on && state !== 'joining';
+    if (text) friends.log(`match: ${text}`);
     statusEl.textContent = text || '';
     statusEl.classList.toggle('error', isError);
     statusEl.hidden = !text;

@@ -98,6 +98,36 @@
     return hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`${n}|${from}|${to}`)));
   }
 
+  // --- Connection log -------------------------------------------------------
+  // What happened to the connections, to read or copy from the menu: a phone has
+  // no console. It is kept on this device and says nothing about keys or addresses.
+  const LOG = 'joguinhos:log';
+  const LOG_LINES = 400;
+
+  /** Adds a line. A `repeated` one (a retry) is noted only once a minute. */
+  function log(text, repeated = false) {
+    const lines = load(LOG, []);
+    const now = Date.now();
+    if (repeated && lines.some(([at, line]) => line === text && now - at < 60000)) return;
+    lines.push([now, text]);
+    save(LOG, lines.slice(-LOG_LINES));
+  }
+
+  const logText = () => load(LOG, []).map(([at, line]) => `${new Date(at).toISOString().slice(5, 19).replace('T', ' ')} ${line}`).join('\n');
+  const called = (id) => nameOf(friend(id) || { id });
+
+  /** Notes whether an open connection goes straight across or through the relay. */
+  async function logRoute(who, pc) {
+    try {
+      const stats = await pc.getStats();
+      const all = [...stats.values()];
+      const transport = all.find((s) => s.type === 'transport' && s.selectedCandidatePairId);
+      const pair = transport ? stats.get(transport.selectedCandidatePairId) : all.find((s) => s.type === 'candidate-pair' && s.nominated);
+      const [mine, theirs] = [stats.get(pair?.localCandidateId), stats.get(pair?.remoteCandidateId)];
+      if (mine && theirs) log(`${who}: route ${mine.candidateType} to ${theirs.candidateType}`);
+    } catch (e) { /* no statistics: nothing to note */ }
+  }
+
   /** The three lists that change together when somebody is added or turned down. */
   function saveLists() {
     save(KEY.friends, friends); save(KEY.requests, requests); save(KEY.ignored, ignored);
@@ -179,6 +209,7 @@
 
   /** Another page took over: say goodbye, so that friends call that one. */
   function release() {
+    log('another tab took over the connection');
     owner = false;
     for (const id of links.keys()) send(id, { t: 'bye' }, true);
     const old = peer;
@@ -260,11 +291,14 @@
       link.opened = true;
       unreachable.delete(id);
       link.heard = Date.now();
+      log(`${called(id)}: connection open`);
+      logRoute(called(id), c.peerConnection);
       if (friend(id)) greet(id, link);
     });
     c.on('data', (msg) => { if (!current()) return; link.heard = Date.now(); receive(id, msg, link); });
-    c.on('close', drop);
-    c.on('error', drop);
+    c.on('iceStateChanged', (state) => log(`${called(id)}: network ${state}`, true));
+    c.on('close', () => { if (current() && link.opened) log(`${called(id)}: connection closed`); drop(); });
+    c.on('error', (err) => { log(`${called(id)}: connection error ${err?.type || err?.message || ''}`, true); drop(); });
   }
 
   async function receive(id, msg, link) {
@@ -272,6 +306,7 @@
     const { c } = link;
     const f = friend(id);
     if (msg.t === 'bye') {
+      log(`${called(id)}: said goodbye`);
       if (link.verified) {
         seen.delete(id);
         // That page is closing: drop its connections, so the next one gets called.
@@ -351,13 +386,15 @@
     if (!owner || (peer && !peer.destroyed)) return;
     const mine = newPeer(PREFIX + profile.id);
     peer = mine;
-    mine.on('open', () => { if (peer === mine) { listed = 'yes'; beat(); render(); } });
+    mine.on('open', () => { if (peer === mine) { log('matchmaking service: connected'); listed = 'yes'; beat(); render(); } });
     mine.on('connection', (c) => {
       if (peer === mine && c.peer.startsWith(PREFIX) && CODE.test(c.peer.slice(PREFIX.length))) attach(c);
     });
-    mine.on('disconnected', () => { if (peer === mine && listed !== 'taken') { listed = 'no'; render(); } });
+    mine.on('disconnected', () => { if (peer === mine && listed !== 'taken') { log('matchmaking service: disconnected', true); listed = 'no'; render(); } });
     mine.on('error', (err) => {
       if (peer !== mine) return;
+      const missing = err.type === 'peer-unavailable' && String(err.message).split(PREFIX)[1];
+      log(missing ? `${called(missing)}: not on the site (no page answers to the code)` : `matchmaking service: ${err.type}`, true);
       // Another browser window (or the page just left) still holds the code: beat() tries again.
       if (err.type === 'unavailable-id') { listed = 'taken'; mine.destroy(); render(); }
       // The broker has no page under that code: the friend is away, not blocked.
@@ -368,16 +405,23 @@
     });
   }
 
+  let lastBeat = Date.now();
+  const wasOnline = new Set();
+
   /** Runs every few seconds: stay listed, call missing friends, say hello. */
   function beat() {
+    const now = Date.now();
+    // The phone stops the page's timers when it puts it to sleep.
+    if (now - lastBeat > timing.silent) log(`page was paused for ${Math.round((now - lastBeat) / 1000)} s`);
+    lastBeat = now;
     if (!profile) return;
     claim(false);
     connect();
-    const now = Date.now();
     for (const [id, set] of links) {
       for (const link of set) {
         noteAnswer(link);
         const dead = link.c.open ? now - link.heard > timing.silent : now - link.since > timing.dial;
+        if (dead) log(link.c.open ? `${called(id)}: nothing heard for ${Math.round((now - link.heard) / 1000)} s, hanging up` : `${called(id)}: call not completed`, !link.c.open);
         if (dead) { set.delete(link); ended(id, link); try { link.c.close(); } catch (e) { /* already closed */ } }
       }
     }
@@ -386,6 +430,7 @@
       for (const link of set) if (link.c.open) greet(id, link);
       if (!set.size && listed === 'yes' && peer.open && now - (dialled.get(id) || 0) >= timing.dial) {
         dialled.set(id, now);
+        log(`${called(id)}: calling`, true);
         const c = peer.connect(PREFIX + id, { reliable: true });
         if (c) attach(c);
       }
@@ -533,7 +578,12 @@
         <button type="button" class="share">Share invite link</button>
       </div>
     </div>
-    <div class="game-panel" hidden></div>`);
+    <div class="game-panel" hidden></div>
+    <details class="log">
+      <summary>Connection log</summary>
+      <textarea readonly rows="10" aria-label="Connection log"></textarea>
+      <button type="button" class="copy">Copy log</button>
+    </details>`);
 
   const ask = el('dialog', 'friends-dialog friends-ask', `
     <h2></h2>
@@ -593,7 +643,7 @@
    * `hidden` takes it away when there is nothing to say.
    */
   function arrange({ active, hidden, link }) {
-    const before = active ? $('.nick-form') : null;
+    const before = $(active ? '.nick-form' : '.log');
     if (slot.nextElementSibling !== before) dialog.insertBefore(slot, before);
     slot.hidden = hidden;
     openBtn.classList.toggle('live', link === 'live');
@@ -605,6 +655,12 @@
 
   function render() {
     const online = friends.filter((f) => isOnline(f.id));
+    // Noted here, as every change passes through: a friend can come and go between beats.
+    for (const { id } of friends) {
+      if (isOnline(id) === wasOnline.has(id)) continue;
+      if (isOnline(id)) wasOnline.add(id); else wasOnline.delete(id);
+      log(`${called(id)}: ${isOnline(id) ? 'Online' : 'Offline'}`);
+    }
     const count = openBtn.querySelector('.friends-count');
     count.hidden = !online.length && !requests.length;
     count.textContent = requests.length || online.length;
@@ -708,6 +764,26 @@
   ask.querySelector('.reject').addEventListener('click', () => answer(false));
   ask.addEventListener('cancel', (e) => { e.preventDefault(); answer(false); }); // Esc or the back button
 
+  $('.log').addEventListener('toggle', () => {
+    if (!$('.log').open) return;
+    const box = $('.log textarea');
+    box.value = logText() || 'Nothing yet.';
+    box.scrollTop = box.scrollHeight;
+  });
+  $('.log .copy').addEventListener('click', async (e) => {
+    const button = e.currentTarget;
+    const box = $('.log textarea');
+    box.value = logText();
+    try { await navigator.clipboard.writeText(box.value); button.textContent = 'Copied ✓'; }
+    catch (err) { box.select(); button.textContent = 'Now copy the selected text'; }
+    setTimeout(() => { button.textContent = 'Copy log'; }, 2500);
+  });
+
+  document.addEventListener('visibilitychange', () => log(document.hidden ? 'page hidden' : 'page on screen'));
+  window.addEventListener('online', () => log('phone is back on a network'));
+  window.addEventListener('offline', () => log('phone lost its network'));
+  window.addEventListener('error', (e) => log(`error: ${e.message}`, true));
+
   // Changed in another tab.
   window.addEventListener('storage', (e) => {
     if (Object.values(KEY).includes(e.key)) { read(); beat(); render(); }
@@ -730,7 +806,7 @@
   document.addEventListener('pointerdown', use, true);
 
   window.Friends = {
-    setGame, timing, mount, arrange, open,
+    setGame, timing, mount, arrange, open, log,
     loadPeer, newPeer, randomCode, // for a game's own connection
     close: () => dialog.close(),
     get isOpen() { return dialog.open; },
@@ -747,6 +823,7 @@
     open();
   }
 
+  log(`opened ${location.pathname.includes('/games/') ? 'a game' : 'the games page'}${profile ? ` as ${profile.nick}` : ''}; relay ${ICE.iceServers.length > 1 ? 'set up' : 'not set up'}`);
   render();
   use();
   beat();
