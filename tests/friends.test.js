@@ -46,11 +46,27 @@ describe('friends', { timeout: 600000 }, () => {
     const a = await site.phone();
     const idA = await h.setNick(a, 'Ana');
     const b = await site.phone(`${site.HOME}?friend=${idA}&name=Ana`);
+    await b.waitForSelector('text=Ana wants to be your friend. Save a nickname, then tap Add.');
     await b.fill('#friends-nick', 'Rui');
     await b.press('#friends-nick', 'Enter');
     await b.click(`${FRIENDS} li.request .add`);
     await h.openFriends(a);
     await a.waitForSelector(`${FRIENDS} li.request`);
+  });
+
+  it('keeps a log of the connections, with no keys in it', async () => {
+    const { a, b } = await pair();
+    await b.close();
+    await a.waitForFunction(() => localStorage.getItem('joguinhos:log').includes('Rui: Offline'));
+    await h.openFriends(a);
+    await a.click(`${FRIENDS} .log summary`);
+    await a.waitForFunction(() => document.querySelector('.log textarea').value.includes('Rui: Offline'));
+    const text = await a.inputValue(`${FRIENDS} .log textarea`);
+    assert.match(text, /connection open/);
+    assert.match(text, /Rui: Online/);
+    for (const { key } of Object.values(await h.stored(a, 'keys'))) assert.ok(!text.includes(key));
+    await h.openFriends(a);
+    assert.ok(await a.isHidden(`${FRIENDS} .log .copy`), 'folded again when the menu reopens');
   });
 
   it('shows a friend offline once they close the page', async () => {
