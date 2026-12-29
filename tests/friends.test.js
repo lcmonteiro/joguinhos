@@ -65,6 +65,8 @@ describe('friends', { timeout: 600000 }, () => {
     assert.match(text, /connection open/);
     assert.match(text, /Rui: Online/);
     for (const { key } of Object.values(await h.stored(a, 'keys'))) assert.ok(!text.includes(key));
+    await h.openFriends(a);
+    assert.ok(await a.isHidden(`${FRIENDS} .log .copy`), 'folded again when the menu reopens');
   });
 
   it('shows a friend offline once they close the page', async () => {

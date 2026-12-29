@@ -101,6 +101,7 @@
 .friends-dialog .invited { margin-block: 0.9rem; }
 .friends-dialog .log { margin-top: 0.9rem; font-size: 0.85rem; }
 .friends-dialog .log summary { cursor: pointer; color: var(--muted); }
+.friends-dialog .log .copy { display: block; margin-top: 0.5rem; }
 .friends-dialog .log textarea { box-sizing: border-box; width: 100%; margin-block: 0.5rem; padding: 0.5rem; border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 0.5rem; background: transparent; color: var(--text); font: 0.75rem/1.4 ui-monospace, monospace; }
 .friends-dialog .empty { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .friends-dialog .my-code { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--muted); font-size: 0.85rem; }

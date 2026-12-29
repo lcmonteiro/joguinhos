@@ -581,8 +581,8 @@
     <div class="game-panel" hidden></div>
     <details class="log">
       <summary>Connection log</summary>
-      <textarea readonly rows="10" aria-label="Connection log"></textarea>
       <button type="button" class="copy">Copy log</button>
+      <textarea readonly rows="10" aria-label="Connection log"></textarea>
     </details>`);
 
   const ask = el('dialog', 'friends-dialog friends-ask', `
@@ -724,6 +724,7 @@
   function open() {
     removing = null;
     notice = outgoing ? notice : '';
+    if (!dialog.open) $('.log').open = false; // folded each time the menu opens
     if (!dialog.open) nickInput.value = profile?.nick || '';
     render();
     if (!dialog.open) dialog.showModal();
@@ -769,6 +770,7 @@
     const box = $('.log textarea');
     box.value = logText() || 'Nothing yet.';
     box.scrollTop = box.scrollHeight;
+    $('.log').scrollIntoView({ block: 'nearest' }); // Copy and the log in view
   });
   $('.log .copy').addEventListener('click', async (e) => {
     const button = e.currentTarget;
