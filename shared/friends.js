@@ -507,6 +507,7 @@
   const dialog = el('dialog', 'friends-dialog', `
     <button type="button" class="close" aria-label="Close">✕</button>
     <h2>Friends</h2>
+    <p class="invited" hidden></p>
     <form class="nick-form">
       <label for="friends-nick">Your nickname</label>
       <div class="row">
@@ -617,6 +618,10 @@
     openBtn.setAttribute('aria-label', label);
     openBtn.querySelector('.friends-label').textContent = profile?.nick || 'Friends';
 
+    // Without a nickname the requests are out of sight: say that one is waiting.
+    const asking = profile ? null : requests.at(-1);
+    $('.invited').textContent = asking ? `${nameOf(asking)} wants to be your friend. Save a nickname, then tap Add.` : '';
+    $('.invited').hidden = !asking;
     $('.mine').hidden = !profile;
     if (!profile) return;
     $('.my-code b').textContent = profile.id;

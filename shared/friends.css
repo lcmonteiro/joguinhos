@@ -97,7 +97,8 @@
 .friends-dialog li small { color: var(--muted); }
 .friends-dialog li button { min-height: 2.5rem; }
 .friends-dialog li .remove { background: none; color: var(--muted); }
-.friends-dialog .notice { margin: 0; padding: 0.6rem 0.8rem; border-radius: 0.75rem; background: color-mix(in srgb, var(--accent) 18%, transparent); font-size: 0.9rem; font-weight: 600; }
+.friends-dialog .notice, .friends-dialog .invited { margin: 0; padding: 0.6rem 0.8rem; border-radius: 0.75rem; background: color-mix(in srgb, var(--accent) 18%, transparent); font-size: 0.9rem; font-weight: 600; }
+.friends-dialog .invited { margin-top: 0.9rem; }
 .friends-dialog .empty { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .friends-dialog .my-code { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--muted); font-size: 0.85rem; }
 .friends-dialog .my-code b { color: var(--text); font: 800 1rem/1 ui-monospace, monospace; letter-spacing: 0.1em; user-select: all; }

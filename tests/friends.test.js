@@ -46,6 +46,7 @@ describe('friends', { timeout: 600000 }, () => {
     const a = await site.phone();
     const idA = await h.setNick(a, 'Ana');
     const b = await site.phone(`${site.HOME}?friend=${idA}&name=Ana`);
+    await b.waitForSelector('text=Ana wants to be your friend. Save a nickname, then tap Add.');
     await b.fill('#friends-nick', 'Rui');
     await b.press('#friends-nick', 'Enter');
     await b.click(`${FRIENDS} li.request .add`);
