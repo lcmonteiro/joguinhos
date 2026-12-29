@@ -532,6 +532,10 @@
 
   const ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.1.8 3.5 2.8 3.5 5.6"/></svg>';
 
+  const svg = (path) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  const COPY_ICON = svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>');
+  const COPIED_ICON = svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+
   const el = (tag, className, html = '') => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -581,8 +585,10 @@
     <div class="game-panel" hidden></div>
     <details class="log">
       <summary>Connection log</summary>
-      <button type="button" class="copy">Copy log</button>
-      <textarea readonly rows="10" aria-label="Connection log"></textarea>
+      <div class="box">
+        <textarea readonly rows="10" aria-label="Connection log"></textarea>
+        <button type="button" class="copy" aria-label="Copy log" title="Copy log">${COPY_ICON}</button>
+      </div>
     </details>`);
 
   const ask = el('dialog', 'friends-dialog friends-ask', `
@@ -776,9 +782,11 @@
     const button = e.currentTarget;
     const box = $('.log textarea');
     box.value = logText();
-    try { await navigator.clipboard.writeText(box.value); button.textContent = 'Copied ✓'; }
-    catch (err) { box.select(); button.textContent = 'Now copy the selected text'; }
-    setTimeout(() => { button.textContent = 'Copy log'; }, 2500);
+    // A tick says it worked; if it did not, the text is selected to copy by hand.
+    try { await navigator.clipboard.writeText(box.value); } catch (err) { box.select(); return; }
+    button.innerHTML = COPIED_ICON;
+    button.setAttribute('aria-label', 'Copied');
+    setTimeout(() => { button.innerHTML = COPY_ICON; button.setAttribute('aria-label', 'Copy log'); }, 2500);
   });
 
   document.addEventListener('visibilitychange', () => log(document.hidden ? 'page hidden' : 'page on screen'));
