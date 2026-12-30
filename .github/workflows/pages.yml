@@ -26,7 +26,7 @@ jobs:
       - uses: actions/configure-pages@v6
       # The relay's username and password (see shared/friends.js). Without both
       # secrets this fails, and the site already published stays as it is.
-      - name: Add the relay's username and password
+      - name: Add the relay's username and password, and the version
         env:
           TURN_USERNAME: ${{ secrets.TURN_USERNAME }}
           TURN_PASSWORD: ${{ secrets.TURN_PASSWORD }}
@@ -41,6 +41,9 @@ jobs:
             if (!code.includes(`'__${name}__'`)) throw new Error(`No place for ${name} in ${file}.`);
             code = code.replace(`'__${name}__'`, () => `'${value}'`);
           }
+          // The commit being published, shown in the connection log.
+          if (!code.includes(`'__VERSION__'`)) throw new Error(`No place for the version in ${file}.`);
+          code = code.replace(`'__VERSION__'`, () => `'${process.env.GITHUB_SHA.slice(0, 7)}'`);
           fs.writeFileSync(file, code);
           EOF
       - uses: actions/upload-pages-artifact@v5
