@@ -46,6 +46,11 @@
   /** A PeerJS peer under `id`, or under one the broker picks. */
   const newPeer = (id) => new window.Peer(id, { config: ICE });
 
+  // Which publish of the site this is, for the connection log: publishing writes
+  // the commit over the mark, like the relay's password above.
+  const BUILD = '__VERSION__';
+  const VERSION = BUILD.startsWith('__') ? 'unpublished' : BUILD;
+
   // --- Saved on this device -------------------------------------------------
 
   const KEY = { profile: 'joguinhos:profile', friends: 'joguinhos:friends', requests: 'joguinhos:requests', ignored: 'joguinhos:ignored', keys: 'joguinhos:keys', ignoredAdds: 'joguinhos:ignored-adds' };
@@ -264,7 +269,9 @@
     return !!link;
   }
 
-  const hello = (id) => ({ t: 'hello', nick: profile.nick, playing: game?.title || '', add: friend(id)?.add });
+  const hello = (id) => ({ t: 'hello', nick: profile.nick, playing: game?.title || '', add: friend(id)?.add, v: VERSION });
+  /** Notes which version the other page runs; one too old to say is noted as such. */
+  const logVersion = (id, msg) => log(`${called(id)}: runs version ${/^[\w-]{1,20}$/.test(msg.v) ? msg.v : 'unknown (older)'}`, true);
   /** The `add` of a hello, if it has a sensible one. */
   const addOf = (msg) => (/^[A-Z0-9]{8}$/.test(msg.add) ? msg.add : undefined);
 
@@ -338,7 +345,9 @@
       render();
     } else if (!f) {
       if (msg.t !== 'hello') return;
+      logVersion(id, msg);
       addRequest(id, msg.nick, addOf(msg));
+      if (ignored.includes(id)) log(`${called(id)}: request hidden, you removed or ignored them and they have not tapped Add since`, true);
       c.send({ t: 'pending' });
     } else if (msg.t === 'pending') {
       // Only said by somebody who does not have us, even over a link proved earlier.
@@ -371,6 +380,7 @@
     } else if (!link.verified) {
       // Nothing else counts until they have proved who they are.
     } else if (msg.t === 'hello') {
+      logVersion(id, msg);
       const nick = clean(msg.nick);
       const theirs = addOf(msg) || f.theirs;
       if ((nick && nick !== f.nick) || theirs !== f.theirs) {
@@ -859,7 +869,7 @@
     open();
   }
 
-  log(`opened ${location.pathname.includes('/games/') ? 'a game' : 'the games page'}${profile ? ` as ${profile.nick}` : ''}; relay ${ICE.iceServers.length > 1 ? 'set up' : 'not set up'}`);
+  log(`opened ${location.pathname.includes('/games/') ? 'a game' : 'the games page'}${profile ? ` as ${profile.nick}` : ''}; version ${VERSION}; relay ${ICE.iceServers.length > 1 ? 'set up' : 'not set up'}`);
   render();
   use();
   beat();

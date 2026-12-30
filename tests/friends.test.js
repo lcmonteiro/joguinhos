@@ -63,6 +63,8 @@ describe('friends', { timeout: 600000 }, () => {
     await a.waitForFunction(() => document.querySelector('.log textarea').value.includes('Rui: Offline'));
     const text = await a.inputValue(`${FRIENDS} .log textarea`);
     assert.match(text, /connection open/);
+    assert.match(text, /; version unpublished; relay/);
+    assert.match(text, /runs version unpublished/);
     assert.match(text, /Rui: Online/);
     for (const { key } of Object.values(await h.stored(a, 'keys'))) assert.ok(!text.includes(key));
     await h.openFriends(a);
