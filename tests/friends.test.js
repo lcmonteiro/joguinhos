@@ -69,6 +69,28 @@ describe('friends', { timeout: 600000 }, () => {
     assert.ok(await a.isHidden(`${FRIENDS} .log .copy`), 'folded again when the menu reopens');
   });
 
+  it('asks again when somebody removed adds you again', async () => {
+    const { a, b, idA } = await pair();
+    const remove = async (page) => {
+      await h.openFriends(page);
+      await page.click(`${FRIENDS} li .remove`);
+      await page.click(`${FRIENDS} li .remove`);
+    };
+    // Removed on one side only: the other one still calling does not ask again.
+    await remove(a);
+    await b.waitForSelector('text=Has not added you yet', { state: 'attached' });
+    await a.waitForTimeout(7000);
+    assert.deepEqual(await h.stored(a, 'requests'), []);
+    // Removed on both, and added again from an invite link.
+    await remove(b);
+    await b.goto(`${site.HOME}?friend=${idA}&name=Ana`);
+    await b.click(`${FRIENDS} li.request .add`);
+    await h.openFriends(a);
+    await a.click(`${FRIENDS} li.request .add`);
+    await a.waitForSelector(`${FRIENDS} li.online`);
+    await b.waitForSelector(`${FRIENDS} li.online`);
+  });
+
   it('shows a friend offline once they close the page', async () => {
     const { a, b } = await pair();
     await b.close();

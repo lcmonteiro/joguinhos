@@ -48,7 +48,7 @@
 
   // --- Saved on this device -------------------------------------------------
 
-  const KEY = { profile: 'joguinhos:profile', friends: 'joguinhos:friends', requests: 'joguinhos:requests', ignored: 'joguinhos:ignored', keys: 'joguinhos:keys' };
+  const KEY = { profile: 'joguinhos:profile', friends: 'joguinhos:friends', requests: 'joguinhos:requests', ignored: 'joguinhos:ignored', keys: 'joguinhos:keys', ignoredAdds: 'joguinhos:ignored-adds' };
   const load = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; }
   };
@@ -56,12 +56,15 @@
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage blocked: kept until the page closes */ }
   };
 
-  let profile, friends, requests, ignored, keys;
+  let profile, friends, requests, ignored, keys, ignoredAdds;
   function read() {
     profile = load(KEY.profile, null); // {id, nick}
     friends = load(KEY.friends, []);   // [{id, nick}]
     requests = load(KEY.requests, []); // [{id, nick}] added me, or came in an invite link
     ignored = load(KEY.ignored, []);   // [id] not to be asked about again
+    // id -> the `add` they were saying when ignored. Each time somebody taps Add
+    // they make a new one, which is how a fresh request gets past `ignored`.
+    ignoredAdds = load(KEY.ignoredAdds, {});
     // id -> {key, ok}: ok once the friend is known to have it too. Kept when a
     // friend is removed, so that adding them again still recognises them, unless
     // the key had stopped matching: then removing is how to start again.
@@ -149,6 +152,7 @@
     if (!CODE.test(id) || id === profile?.id) return false;
     const asked = requests.find((r) => r.id === id);
     if (!friend(id)) friends.push({ id, nick: clean(nick || asked?.nick) });
+    friend(id).add = randomCode();
     requests = requests.filter((r) => r.id !== id);
     ignored = ignored.filter((x) => x !== id);
     saveLists();
@@ -159,6 +163,11 @@
 
   /** Removes a friend, or turns a request down, for good. */
   function forget(id) {
+    const theirs = friend(id)?.theirs || requests.find((r) => r.id === id)?.add;
+    if (theirs) {
+      ignoredAdds[id] = theirs;
+      save(KEY.ignoredAdds, ignoredAdds);
+    }
     friends = friends.filter((f) => f.id !== id);
     requests = requests.filter((r) => r.id !== id);
     if (!ignored.includes(id)) ignored.push(id);
@@ -172,9 +181,17 @@
     render();
   }
 
-  function addRequest(id, nick) {
-    if (friend(id) || ignored.includes(id) || id === profile?.id || requests.some((r) => r.id === id)) return;
-    requests = [...requests, { id, nick: clean(nick) }].slice(-20);
+  function addRequest(id, nick, add) {
+    if (friend(id) || id === profile?.id) return;
+    if (ignored.includes(id)) {
+      if (!add || add === ignoredAdds[id]) return;
+      // They tapped Add since being turned down: ask again.
+      ignored = ignored.filter((x) => x !== id);
+      save(KEY.ignored, ignored);
+    }
+    const asked = requests.find((r) => r.id === id);
+    if (asked && (!add || asked.add === add)) return;
+    requests = [...requests.filter((r) => r.id !== id), { id, nick: clean(nick), add }].slice(-20);
     save(KEY.requests, requests);
     render();
   }
@@ -247,7 +264,9 @@
     return !!link;
   }
 
-  const hello = () => ({ t: 'hello', nick: profile.nick, playing: game?.title || '' });
+  const hello = (id) => ({ t: 'hello', nick: profile.nick, playing: game?.title || '', add: friend(id)?.add });
+  /** The `add` of a hello, if it has a sensible one. */
+  const addOf = (msg) => (/^[A-Z0-9]{8}$/.test(msg.add) ? msg.add : undefined);
 
   /** Notes whether the other page has answered a connection that is not open yet. */
   function noteAnswer(link) {
@@ -278,7 +297,7 @@
       link.nonce ||= randomHex(16);
       link.c.send({ t: 'challenge', n: link.nonce });
     }
-    link.c.send(hello());
+    link.c.send(hello(id));
   }
 
   function attach(c) {
@@ -319,10 +338,12 @@
       render();
     } else if (!f) {
       if (msg.t !== 'hello') return;
-      addRequest(id, msg.nick);
+      addRequest(id, msg.nick, addOf(msg));
       c.send({ t: 'pending' });
     } else if (msg.t === 'pending') {
-      if (!link.verified) seen.set(id, { at: 0, waiting: true });
+      // Only said by somebody who does not have us, even over a link proved earlier.
+      link.verified = false;
+      seen.set(id, { at: 0, waiting: true });
       render();
     } else if (msg.t === 'key') {
       const k = keys[id];
@@ -344,14 +365,19 @@
       if (msg.mac === await sign(k.key, link.nonce, id, profile.id)) {
         link.verified = true;
         if (!k.ok) setKey(id, k.key, true);
-        if (c.open) c.send(hello());
+        if (c.open) c.send(hello(id));
       } else if (k.ok && !isOnline(id)) seen.set(id, { at: 0, stranger: true });
       render();
     } else if (!link.verified) {
       // Nothing else counts until they have proved who they are.
     } else if (msg.t === 'hello') {
       const nick = clean(msg.nick);
-      if (nick && nick !== f.nick) { f.nick = nick; save(KEY.friends, friends); }
+      const theirs = addOf(msg) || f.theirs;
+      if ((nick && nick !== f.nick) || theirs !== f.theirs) {
+        f.nick = nick || f.nick;
+        f.theirs = theirs;
+        save(KEY.friends, friends);
+      }
       seen.set(id, { at: Date.now(), playing: clean(msg.playing) });
       render();
     } else if (msg.t === 'invite') {
