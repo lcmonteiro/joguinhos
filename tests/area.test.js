@@ -41,8 +41,12 @@ const turn = (page, setup) => page.evaluate(({ at = {}, ball = [400, 100], run =
 test('a defender cannot finish a run in his own small area, but may cross it', async () => {
   const page = await site.phone(site.GAME);
   const stopped = await turn(page, { at: { 6: [660, 300] }, run: { 6: [745, 300] } });
-  assert.ok(stopped.planned[6].x < 726);
+  assert.ok(stopped.planned[6].x <= 712, `the whole circle stays out: ${stopped.planned[6].x}`);
   assert.ok(!stopped.inside.some(Boolean));
+
+  // The centre would be outside, the edge of the circle not.
+  const edge = await turn(page, { at: { 6: [660, 300] }, run: { 6: [720, 300] } });
+  assert.ok(edge.planned[6].x <= 712, `not even the edge: ${edge.planned[6].x}`);
 
   const across = await turn(page, { at: { 5: [700, 420], 6: [745, 190] }, face: { 6: Math.PI / 2 }, run: { 6: [745, 335] } });
   assert.ok(across.planned[6].y > 320);
