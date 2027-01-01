@@ -33,7 +33,7 @@ Running more than half the longest run there is (straight ahead, at full energy)
 
 ### Goalkeeper
 
-1. Follows the ball along the line, and only comes out if it is close and he is the nearest to it. Then nobody else goes for the ball.
+1. Follows the ball along the line, and only comes out if it is close and he is the nearest to it, or if it is in his small area. Then nobody else goes for the ball.
 2. With the ball, passes to a free team-mate or clears it up the pitch. The others spread out: two at the back on the wings and two further up.
 
 ## Where it is in the code

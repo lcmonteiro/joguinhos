@@ -104,7 +104,7 @@ window.FootballConfig = {
   area: {
     DEPTH: 40,           // from the end line, as it is drawn
     HALF: 60,            // half its width
-    // Players may run across it, but a turn can't end with one in it (keepers apart).
+    // Players may run across it, but can't plan a run that ends in it (keepers apart).
     MATES: 0,            // outfield players a team may leave in its own one, besides the keeper
     ATTACKERS: 1,        // 1: the other team can't end in it either; 0: only defenders are limited
   },

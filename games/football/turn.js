@@ -70,26 +70,6 @@
     return run;
   }
 
-  /**
-   * Whoever was pushed or pulled into a small area, and is still there when the turn
-   * ends, steps out to the nearest free spot, taking the ball along if it is his.
-   */
-  function leaveAreas() {
-    const owner = F.holder();
-    for (const p of players) {
-      if (!F.barred(p, p.x, p.y)) continue;
-      const spot = freeSpot(p, players, {
-        gap: GAP, maxRadius: 200, inside: (x, y) => F.playerOk(p, x, y) && !F.barred(p, x, y),
-      });
-      if (!spot) continue;
-      if (p === owner && !goalScoredBy()) {
-        Object.assign(ball, F.clampToPitch(ball.x + spot.x - p.x, ball.y + spot.y - p.y, B));
-      }
-      p.x = spot.x;
-      p.y = spot.y;
-    }
-  }
-
   /** Moves everything on by dt seconds. Returns true when the turn is over. */
   function advance(run, dt) {
     run.t = Math.min(run.t + dt, run.end);
@@ -146,10 +126,7 @@
     face(run, before, dt);
 
     const over = run.t >= run.end || Boolean(run.offside);
-    if (over) {
-      F.match.zone = null; // the restart has been played
-      leaveAreas();
-    }
+    if (over) F.match.zone = null; // the restart has been played
     return over;
   }
 

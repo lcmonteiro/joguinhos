@@ -131,8 +131,9 @@
   }
 
   /**
-   * Whether p may not be left standing at (x, y): players run across the small areas,
-   * but a turn can't end in one. `planned` also counts team-mates on their way there.
+   * Whether p may not plan a run that ends at (x, y): players run across the small
+   * areas, and can be pushed or pulled into one and stay there, but can't plan to
+   * finish in one. `planned` also counts team-mates on their way there.
    */
   function barred(p, x, y, planned = false) {
     if (p.keeper || AREA.MATES >= 4) return false; // 4 outfield players: no limit at all
@@ -357,7 +358,7 @@
       const away = dist(p, ball) || 1;
       // freeSpot skips p itself among the obstacles.
       const spot = freeSpot(p, [...players, { x: ball.x, y: ball.y, r: keepOff - p.r }], {
-        gap: GAP, maxRadius: 200, inside: (x, y) => playerOk(p, x, y) && !barred(p, x, y),
+        gap: GAP, maxRadius: 200, inside: (x, y) => playerOk(p, x, y),
         prefer: { x: (p.x - ball.x) / away, y: (p.y - ball.y) / away },
       });
       if (spot) { p.x = spot.x; p.y = spot.y; }

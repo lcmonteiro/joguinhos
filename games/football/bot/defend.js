@@ -15,8 +15,9 @@
    */
   function keep(turn) {
     const { keeper, field, owner, ours } = turn;
-    turn.keeperGoes = !ours && dist(ball, keeper) < turn.settings.keeperOut
-      && field.every((p) => dist(keeper, ball) < dist(p, ball));
+    // Nobody else may stay in the small area, so a ball in it is always his.
+    turn.keeperGoes = !ours && (F.inArea(F.bot.team, ball.x, ball.y)
+      || (dist(ball, keeper) < turn.settings.keeperOut && field.every((p) => dist(keeper, ball) < dist(p, ball))));
     if (turn.keeperGoes) setPlayerPlan(keeper, ball.x, ball.y);
     else setPlayerPlan(keeper, FIELD.right - 22, clamp(ball.y, FIELD.cy - 35, FIELD.cy + 35));
   }
