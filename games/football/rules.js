@@ -130,19 +130,26 @@
     return fromLine >= 0 && fromLine <= AREA.DEPTH && Math.abs(y - FIELD.cy) <= AREA.HALF;
   }
 
+  /** Whether any part of a circle of radius r at (x, y) is in `team`'s own small area. */
+  function touchesArea(team, x, y, r) {
+    const fromLine = (x - ownLine(team)) * S.TEAMS[team].dir;
+    return Math.hypot(Math.max(fromLine - AREA.DEPTH, -fromLine, 0), Math.max(Math.abs(y - FIELD.cy) - AREA.HALF, 0)) < r;
+  }
+
   /**
    * Whether p may not plan a run that ends at (x, y): players run across the small
    * areas, and can be pushed or pulled into one and stay there, but can't plan to
-   * finish in one. `planned` also counts team-mates on their way there.
+   * finish in one, not even with the edge of his circle. `planned` also counts
+   * team-mates on their way there.
    */
   function barred(p, x, y, planned = false) {
     if (p.keeper || AREA.MATES >= 4) return false; // 4 outfield players: no limit at all
-    if (inArea(other(p.team), x, y)) return Boolean(AREA.ATTACKERS);
-    if (!inArea(p.team, x, y)) return false;
+    if (AREA.ATTACKERS && touchesArea(other(p.team), x, y, p.r)) return true;
+    if (!touchesArea(p.team, x, y, p.r)) return false;
     return players.filter((q) => {
       if (q === p || q.team !== p.team || q.keeper) return false;
       const at = (planned && match.plans.get(q)) || q;
-      return inArea(p.team, at.x, at.y);
+      return touchesArea(p.team, at.x, at.y, q.r);
     }).length >= AREA.MATES;
   }
 
@@ -376,7 +383,7 @@
       MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF,
       TOUCH_REACH, PULL_RANGE, REACH_Z, BAR, TURN_SECONDS,
     },
-    match, inArea, barred, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
+    match, inArea, touchesArea, barred, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
     endsChanged, winner,
   };
