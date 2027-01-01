@@ -9,7 +9,8 @@
   const { WIDTH, HEIGHT, scene } = S;
   const { players, ball } = scene;
   const { CONTACT } = F.constants;
-  const { REACH_Z, HARD_BALL, AGAINST, HARD_CLASH, NEAR_EXTRA, CARRY, RISE, AIR_SPEED, MIN_AIR } = window.FootballConfig.air;
+  const { REACH_Z, HARD_BALL, AGAINST, HARD_CLASH, NEAR_EXTRA, CARRY, RISE, AIR_SPEED, MIN_AIR,
+    CHIP_WITHIN, CHIP_SPEED, CHIP_HEIGHT } = window.FootballConfig.air;
   const NEAR = CONTACT + NEAR_EXTRA; // how close to the ball two opponents must be to squeeze it up
 
 
@@ -29,11 +30,11 @@
    * the parabola, added to what it has already travelled this turn, is never more
    * than the furthest a ball can go (run.reach).
    */
-  function launch(run, dx, dy, strength, touch) {
+  function launch(run, dx, dy, strength, touch, shape = null) {
     const len = Math.hypot(dx, dy);
     const left = run.reach - run.travelled;
-    let across = clamp(strength * CARRY, 50, 180);
-    let height = across * RISE;
+    let across = shape ? shape.across : clamp(strength * CARRY, 50, 180);
+    let height = shape ? shape.height : across * RISE;
     if (len < 1e-6 || left < 40) return false;
     const fit = Math.min(1, left / arcLength(across, height));
     across *= fit;
@@ -73,6 +74,19 @@
     const side = v.x * ny - v.y * nx < 0 ? -1 : 1;  // glance off to the side it was off-centre
     return launch(run, -nx + 0.5 * (pv.x / ps) - 0.4 * side * ny,
       -ny + 0.5 * (pv.y / ps) + 0.4 * side * nx, closing, p.team);
+  }
+
+  /**
+   * A shot (moving at v) has run into a defender. Hit hard from close to him, it
+   * bounces up and carries on over him, even if he is standing still: towards where
+   * it was aimed, and never above the bar. The keeper saves it as before.
+   */
+  function fromShot(run, p, v) {
+    const b = run.ball;
+    if (run.hop || !b.shot || b.rebounded || p.keeper || p.team === b.passer.team) return false;
+    if (Math.hypot(ball.x - b.sx, ball.y - b.sy) > CHIP_WITHIN || Math.hypot(v.x, v.y) < CHIP_SPEED) return false;
+    const across = clamp(dist(ball, { x: b.tx, y: b.ty }), 70, 180);
+    return launch(run, b.tx - b.sx, b.ty - b.sy, 0, b.passer.team, { across, height: CHIP_HEIGHT });
   }
 
   /** Two opponents meeting head-on over the ball squeeze it up. */
@@ -123,5 +137,5 @@
     }
   }
 
-  F.bounce = { fromKick, fromClash, fly, arcLength };
+  F.bounce = { fromShot, fromKick, fromClash, fly, arcLength };
 })();

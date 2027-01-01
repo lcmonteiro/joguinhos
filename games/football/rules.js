@@ -20,6 +20,7 @@
   const { BOX, BAR } = window.FootballConfig.board;
   const { REACH_Z } = window.FootballConfig.air;
   const { CHANGE_ENDS_AT, WIN_AT } = window.FootballConfig.match;
+  const AREA = window.FootballConfig.area;
   // A player sees, runs, passes and shoots best forwards. So his reach is not a circle
   // but an oval with him at one of its two focus points, the long side the way he faces.
   // Distances are given for straight ahead; with OVAL at 0.35 he reaches 0.65 of them
@@ -123,7 +124,28 @@
     y: clamp(y, FIELD.top + margin, FIELD.bottom - margin),
   });
 
+  /** Whether a player standing at (x, y) is in `team`'s own small area. */
+  function inArea(team, x, y) {
+    const fromLine = (x - ownLine(team)) * S.TEAMS[team].dir;
+    return fromLine >= 0 && fromLine <= AREA.DEPTH && Math.abs(y - FIELD.cy) <= AREA.HALF;
+  }
+
+  /**
+   * Whether p's small area has no room for him: enough team-mates (the keeper apart)
+   * are in it or, when planning, on their way there.
+   */
+  const areaFull = (p, planned = false) => players.filter((q) => {
+    if (q === p || q.team !== p.team || q.keeper) return false;
+    const to = planned && match.plans.get(q);
+    return inArea(q.team, q.x, q.y) || Boolean(to && inArea(q.team, to.x, to.y));
+  }).length >= AREA.MATES;
+
+  /** Whether going to (x, y) would put one player too many in his small area. */
+  const crowds = (p, x, y, planned) => !p.keeper && inArea(p.team, x, y)
+    && !inArea(p.team, p.x, p.y) && areaFull(p, planned);
+
   function playerOk(p, x, y) {
+    if (crowds(p, x, y)) return false;
     if (!onPitch(x, y, R)) return false;
     // Around a restart opponents can't come in (one already inside may only move away).
     const { zone } = match;
@@ -148,7 +170,7 @@
     if (p === match.throwIn) return null; // he throws before he moves
     const end = sweep(p, tx, ty, {
       maxDistance: maxMove(p) * stretch(p, tx, ty),
-      inside: (x, y) => playerOk(p, x, y),
+      inside: (x, y) => playerOk(p, x, y) && !crowds(p, x, y, true),
     });
     if (end.moved < 3) return null;
     return { x: end.x, y: end.y };
@@ -345,7 +367,7 @@
       MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF,
       TOUCH_REACH, PULL_RANGE, REACH_Z, BAR, TURN_SECONDS,
     },
-    match, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
+    match, inArea, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
     endsChanged, winner,
   };

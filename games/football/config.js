@@ -100,6 +100,13 @@ window.FootballConfig = {
     GIVE: 0.75,          // share of the push taken by a player who isn't running
   },
 
+  // The small area in front of each goal.
+  area: {
+    DEPTH: 40,           // from the end line, as it is drawn
+    HALF: 60,            // half its width
+    MATES: 1,            // outfield players a team may have in its own one, besides the keeper
+  },
+
   // The ball in the air.
   air: {
     REACH_Z: 14,         // a player can play a ball no higher than this
@@ -111,6 +118,9 @@ window.FootballConfig = {
     RISE: 0.4,           // height of the top of the flight, per unit across
     AIR_SPEED: 260,      // how fast it crosses the pitch while in the air
     MIN_AIR: 0.35,       // never quicker than this, so the hop can be seen
+    CHIP_WITHIN: 60,     // a shot that has gone no further than this bounces up off a defender...
+    CHIP_SPEED: 200,     // ...if it is still at least this fast
+    CHIP_HEIGHT: 26,     // top of that bounce: above REACH_Z to clear him, under BAR to go in
   },
 
   // Throw-ins, goal kicks and kick-offs.
