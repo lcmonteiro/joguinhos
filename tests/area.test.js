@@ -1,4 +1,4 @@
-// The small area (nobody but a keeper plans a run that ends in it) and the ball off a close defender.
+// The small area (no defender but the keeper plans a run that ends in his own) and the ball off a close defender.
 const { test, before, after, afterEach } = require('node:test');
 const assert = require('node:assert');
 const { start } = require('./helpers');
@@ -38,14 +38,40 @@ const turn = (page, setup) => page.evaluate(({ at = {}, ball = [400, 100], run =
   return { planned, high, goal, ball: { x: b.x, y: b.y }, inside, players: players.map((p) => ({ x: p.x, y: p.y })) };
 }, setup);
 
-test('a run cannot finish in a small area, of either team, but may cross it', async () => {
+test('a defender cannot finish a run in his own small area, but may cross it', async () => {
   const page = await site.phone(site.GAME);
-  const stopped = await turn(page, { at: { 3: [660, 220], 6: [660, 300] }, run: { 3: [745, 220], 6: [745, 300] } });
-  assert.ok(stopped.planned[3].x < 726 && stopped.planned[6].x < 726);
+  const stopped = await turn(page, { at: { 6: [660, 300] }, run: { 6: [745, 300] } });
+  assert.ok(stopped.planned[6].x < 726);
   assert.ok(!stopped.inside.some(Boolean));
 
   const across = await turn(page, { at: { 5: [700, 420], 6: [745, 190] }, face: { 6: Math.PI / 2 }, run: { 6: [745, 335] } });
   assert.ok(across.planned[6].y > 320);
+});
+
+test('an attacker may plan into the small area, to press the keeper', async () => {
+  const page = await site.phone(site.GAME);
+  const attack = await turn(page, { at: { 3: [670, 220] }, run: { 3: [745, 220] } });
+  assert.ok(attack.planned[3].x > 726);
+  assert.ok(attack.inside[3]);
+});
+
+test('the computer presses the keeper inside the small area', async () => {
+  const page = await site.phone(site.GAME);
+  const plans = await page.evaluate(() => {
+    const F = window.Football;
+    const { players, ball, } = window.FootballScene.scene;
+    F.match.zone = F.match.kicker = F.match.throwIn = null;
+    players.forEach((p, i) => { p.x = 300 + 40 * i; p.y = 40; });
+    // The blue keeper has the ball in his small area, a red forward is close.
+    Object.assign(players[0], { x: 50, y: 260, heading: 0 });
+    Object.assign(players[8], { x: 130, y: 260 });
+    Object.assign(ball, { x: 62, y: 260, z: 0 });
+    F.clearPlans();
+    F.bot.plan();
+    const to = F.match.plans.get(players[8]);
+    return { to, inside: Boolean(to) && F.inArea('home', to.x, to.y) };
+  });
+  assert.ok(plans.inside, JSON.stringify(plans.to));
 });
 
 test('a player pushed into a small area stays there, but cannot plan to finish in it', async () => {
