@@ -6,7 +6,7 @@ The computer plays red. It decides after you press **Go** and sees only where ev
 
 ### Without the ball: a "small house"
 
-1. Only the nearest player goes to the ball, and tries to get on the side of his own goal.
+1. Only the nearest player goes to the ball, and tries to get on the side of his own goal. He follows it into your small area, to press your keeper.
 2. A second one stays behind as cover, between the ball and the goal.
 3. The other two each hold a zone. If an opponent without the ball comes into it, they mark him close, from the goal side.
 4. An opponent far behind the ball is left alone, so that the team does not open up.

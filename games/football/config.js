@@ -106,7 +106,7 @@ window.FootballConfig = {
     HALF: 60,            // half its width
     // Players may run across it, but can't plan a run that ends in it (keepers apart).
     MATES: 0,            // outfield players a team may leave in its own one, besides the keeper
-    ATTACKERS: 1,        // 1: the other team can't end in it either; 0: only defenders are limited
+    ATTACKERS: 0,        // 0: the other team may go in, to press the keeper; 1: it can't plan in either
   },
 
   // The ball in the air.
