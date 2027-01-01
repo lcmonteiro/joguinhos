@@ -132,8 +132,8 @@
       const x = side < 0 ? left : right;
       const boxW = BOX;
       const boxH = BOX * 2;
-      const smallW = 40;
-      const smallH = 120;
+      const { DEPTH: smallW, HALF } = window.FootballConfig.area;
+      const smallH = HALF * 2;
       ctx.strokeRect(side < 0 ? x : x - boxW, cy - boxH / 2, boxW, boxH);
       ctx.strokeRect(side < 0 ? x : x - smallW, cy - smallH / 2, smallW, smallH);
       const spotX = x - side * 80;

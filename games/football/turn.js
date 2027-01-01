@@ -107,7 +107,10 @@
       const hit = firstHit(ball, x, y, players.filter((p) => p !== b.passer || b.rebounded));
       if (hit) F.offside.touched(run, hit);
       if (!hit) { ball.x = x; ball.y = y; }
-      else if (!F.bounce.fromKick(run, hit, { x: (x - ball.x) / dt, y: (y - ball.y) / dt }, velocity.get(hit))) b.stopped = true;
+      else {
+        const v = { x: (x - ball.x) / dt, y: (y - ball.y) / dt };
+        if (!F.bounce.fromShot(run, hit, v) && !F.bounce.fromKick(run, hit, v, velocity.get(hit))) b.stopped = true;
+      }
     }
     F.posts.clear();
     run.travelled += dist(from, ball);
