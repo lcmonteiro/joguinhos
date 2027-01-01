@@ -10,7 +10,7 @@
   const { players, ball } = scene;
   const { CONTACT } = F.constants;
   const { REACH_Z, HARD_BALL, AGAINST, HARD_CLASH, NEAR_EXTRA, CARRY, RISE, AIR_SPEED, MIN_AIR,
-    CHIP_WITHIN, CHIP_SPEED, CHIP_HEIGHT } = window.FootballConfig.air;
+    CHIP_WITHIN, CHIP_SPEED, CHIP_HEIGHT, CHIP_BEND } = window.FootballConfig.air;
   const NEAR = CONTACT + NEAR_EXTRA; // how close to the ball two opponents must be to squeeze it up
 
 
@@ -78,15 +78,23 @@
 
   /**
    * A shot (moving at v) has run into a defender. Hit hard from close to him, it
-   * bounces up and carries on over him, even if he is standing still: towards where
-   * it was aimed, and never above the bar. The keeper saves it as before.
+   * bounces up, even if he is standing still, and never above the bar. The angle it
+   * hits him at matters: dead centre it pops up high and carries straight on over
+   * him; the further off centre, the more it glances away to that side and the lower
+   * it stays. The keeper saves it as before.
    */
   function fromShot(run, p, v) {
     const b = run.ball;
     if (run.hop || !b.shot || b.rebounded || p.keeper || p.team === b.passer.team) return false;
     if (Math.hypot(ball.x - b.sx, ball.y - b.sy) > CHIP_WITHIN || Math.hypot(v.x, v.y) < CHIP_SPEED) return false;
     const across = clamp(dist(ball, { x: b.tx, y: b.ty }), 70, 180);
-    return launch(run, b.tx - b.sx, b.ty - b.sy, 0, b.passer.team, { across, height: CHIP_HEIGHT });
+    // The angle between the way the ball is going and the line to his middle.
+    const nx = p.x - ball.x;
+    const ny = p.y - ball.y;
+    const hit = Math.atan2(v.x * ny - v.y * nx, v.x * nx + v.y * ny);
+    const way = Math.atan2(v.y, v.x) - CHIP_BEND * hit;
+    const height = CHIP_HEIGHT * (0.4 + 0.6 * Math.max(0, Math.cos(hit)));
+    return launch(run, Math.cos(way), Math.sin(way), 0, b.passer.team, { across, height });
   }
 
   /** Two opponents meeting head-on over the ball squeeze it up. */
