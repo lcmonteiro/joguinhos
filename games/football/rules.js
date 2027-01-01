@@ -131,21 +131,21 @@
   }
 
   /**
-   * Whether p's small area has no room for him: enough team-mates (the keeper apart)
-   * are in it or, when planning, on their way there.
+   * Whether p may not be left standing at (x, y): players run across the small areas,
+   * but a turn can't end in one. `planned` also counts team-mates on their way there.
    */
-  const areaFull = (p, planned = false) => players.filter((q) => {
-    if (q === p || q.team !== p.team || q.keeper) return false;
-    const to = planned && match.plans.get(q);
-    return inArea(q.team, q.x, q.y) || Boolean(to && inArea(q.team, to.x, to.y));
-  }).length >= AREA.MATES;
-
-  /** Whether going to (x, y) would put one player too many in his small area. */
-  const crowds = (p, x, y, planned) => !p.keeper && inArea(p.team, x, y)
-    && !inArea(p.team, p.x, p.y) && areaFull(p, planned);
+  function barred(p, x, y, planned = false) {
+    if (p.keeper || AREA.MATES >= 4) return false; // 4 outfield players: no limit at all
+    if (inArea(other(p.team), x, y)) return Boolean(AREA.ATTACKERS);
+    if (!inArea(p.team, x, y)) return false;
+    return players.filter((q) => {
+      if (q === p || q.team !== p.team || q.keeper) return false;
+      const at = (planned && match.plans.get(q)) || q;
+      return inArea(p.team, at.x, at.y);
+    }).length >= AREA.MATES;
+  }
 
   function playerOk(p, x, y) {
-    if (crowds(p, x, y)) return false;
     if (!onPitch(x, y, R)) return false;
     // Around a restart opponents can't come in (one already inside may only move away).
     const { zone } = match;
@@ -170,10 +170,18 @@
     if (p === match.throwIn) return null; // he throws before he moves
     const end = sweep(p, tx, ty, {
       maxDistance: maxMove(p) * stretch(p, tx, ty),
-      inside: (x, y) => playerOk(p, x, y) && !crowds(p, x, y, true),
+      inside: (x, y) => playerOk(p, x, y),
     });
-    if (end.moved < 3) return null;
-    return { x: end.x, y: end.y };
+    // A run that would finish in a small area stops short, on the way there.
+    let { x, y, moved } = end;
+    while (moved >= 3 && barred(p, x, y, true)) {
+      const back = Math.max(0, moved - 2) / moved;
+      x = p.x + (x - p.x) * back;
+      y = p.y + (y - p.y) * back;
+      moved -= 2;
+    }
+    if (moved < 3) return null;
+    return { x, y };
   }
 
   function ballOk(x, y) {
@@ -349,7 +357,7 @@
       const away = dist(p, ball) || 1;
       // freeSpot skips p itself among the obstacles.
       const spot = freeSpot(p, [...players, { x: ball.x, y: ball.y, r: keepOff - p.r }], {
-        gap: GAP, maxRadius: 200, inside: (x, y) => playerOk(p, x, y),
+        gap: GAP, maxRadius: 200, inside: (x, y) => playerOk(p, x, y) && !barred(p, x, y),
         prefer: { x: (p.x - ball.x) / away, y: (p.y - ball.y) / away },
       });
       if (spot) { p.x = spot.x; p.y = spot.y; }
@@ -367,7 +375,7 @@
       MAX_MOVE, MAX_KICK, NEUTRAL, TIRE, REST, KICK_EMPTY, OVAL, GAP, CONTACT, POSSESS, HOLD_FRONT, HOLD_BACK, BACK_OFF,
       TOUCH_REACH, PULL_RANGE, REACH_Z, BAR, TURN_SECONDS,
     },
-    match, inArea, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
+    match, inArea, barred, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
     ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
     endsChanged, winner,
   };
