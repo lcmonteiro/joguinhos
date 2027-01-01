@@ -8,7 +8,7 @@
   const { dist, clamp, nearest } = window.Physics;
   const { WIDTH, HEIGHT, scene } = S;
   const { players, ball } = scene;
-  const { CONTACT } = F.constants;
+  const { CONTACT, BAR } = F.constants;
   const { REACH_Z, HARD_BALL, AGAINST, HARD_CLASH, NEAR_EXTRA, CARRY, RISE, AIR_SPEED, MIN_AIR,
     CHIP_WITHIN, CHIP_SPEED, CHIP_HEIGHT, CHIP_BEND,
     KEEPER_Z } = window.FootballConfig.air;
@@ -78,23 +78,31 @@
   }
 
   /**
-   * A shot (moving at v) has run into a defender. Hit hard from close to him, it
-   * bounces up, even if he is standing still, and never above the bar. The angle it
-   * hits him at matters: dead centre it pops up high and carries straight on over
+   * A shot (moving at v) has run into a defender (moving at pv). Hit hard from close
+   * to him, it bounces up, even if he is standing still, and never above the bar.
+   * What counts is the speed they meet at: a defender coming at the ball adds his
+   * speed to it, and the bounce goes higher and further; one moving away takes his
+   * off, and it stays lower and shorter. The angle they meet at matters: dead centre it pops up high and carries straight on over
    * him; the further off centre, the more it glances away to that side and the lower
    * it stays. The keeper saves it as before.
    */
-  function fromShot(run, p, v) {
+  function fromShot(run, p, v, pv) {
     const b = run.ball;
     if (run.hop || !b.shot || b.rebounded || p.keeper || p.team === b.passer.team) return false;
-    if (Math.hypot(ball.x - b.sx, ball.y - b.sy) > CHIP_WITHIN || Math.hypot(v.x, v.y) < CHIP_SPEED) return false;
-    const across = clamp(dist(ball, { x: b.tx, y: b.ty }), 70, 180);
-    // The angle between the way the ball is going and the line to his middle.
+    // The ball as he meets it: its speed less his.
+    const rx = v.x - pv.x;
+    const ry = v.y - pv.y;
+    const speed = Math.hypot(rx, ry);
+    if (Math.hypot(ball.x - b.sx, ball.y - b.sy) > CHIP_WITHIN || speed < CHIP_SPEED) return false;
+    // How much harder, or softer, than off a defender who is standing still.
+    const power = clamp(speed / (Math.hypot(v.x, v.y) || 1), 0.5, 1.5);
+    const across = clamp(dist(ball, { x: b.tx, y: b.ty }) * power, 50, 180);
+    // The angle between the way they are closing and the line to his middle.
     const nx = p.x - ball.x;
     const ny = p.y - ball.y;
-    const hit = Math.atan2(v.x * ny - v.y * nx, v.x * nx + v.y * ny);
+    const hit = Math.atan2(rx * ny - ry * nx, rx * nx + ry * ny);
     const way = Math.atan2(v.y, v.x) - CHIP_BEND * hit;
-    const height = CHIP_HEIGHT * (0.4 + 0.6 * Math.max(0, Math.cos(hit)));
+    const height = Math.min(BAR - 1, CHIP_HEIGHT * (0.4 + 0.6 * Math.max(0, Math.cos(hit))) * power);
     return launch(run, Math.cos(way), Math.sin(way), 0, b.passer.team, { across, height });
   }
 

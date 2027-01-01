@@ -12,7 +12,7 @@ afterEach(async () => { assert.deepStrictEqual(await site.reset(), []); });
  * Sets the pitch out and plays one turn. Everybody not named waits far from the right
  * goal. Players are 0..4 (blue) and 5..9 (red), keepers first.
  */
-const turn = (page, setup) => page.evaluate(({ at = {}, ball = [400, 100], run = {}, kick, face = {} }) => {
+const turn = (page, setup) => page.evaluate(({ at = {}, ball = [400, 100], run, kick, face = {} }) => {
   const F = window.Football;
   const { players, ball: b } = window.FootballScene.scene;
   players.forEach((p, i) => { p.x = 60 + 40 * i; p.y = 40; p.energy = 1; delete p.heading; });
@@ -22,7 +22,7 @@ const turn = (page, setup) => page.evaluate(({ at = {}, ball = [400, 100], run =
   for (const [i, h] of Object.entries(face)) players[i].heading = h;
   F.match.zone = F.match.kicker = F.match.throwIn = null;
   F.clearPlans();
-  for (const [i, [x, y]] of Object.entries(run)) F.setPlayerPlan(players[i], x, y);
+  for (const [i, [x, y]] of Object.entries(run || {})) F.setPlayerPlan(players[i], x, y);
   if (kick) F.setBallPlan(...kick);
   const planned = Object.fromEntries([...F.match.plans].map(([p, to]) => [players.indexOf(p), to]));
   F.turn.faceBall();
@@ -114,4 +114,18 @@ test('the keeper stops the high ball', async () => {
   const saved = await turn(page, { at: { 5: [750, 262], 9: [710, 260], 3: [646, 260] }, ball: [668, 260], kick: [786, 260] });
   assert.ok(saved.high > 14);
   assert.strictEqual(saved.goal, null);
+});
+
+test('a defender running at the ball adds to the bounce, one running away takes from it', async () => {
+  const page = await site.phone(site.GAME);
+  // Out from the goal, so that the defender is free to run either way.
+  const height = async (to) => (await turn(page, {
+    at: { 5: [750, 296], 9: [560, 260], 3: [496, 260] }, ball: [518, 260], kick: [786, 260], run: to && { 9: [to, 260] }, face: { 9: Math.PI },
+  })).high;
+  const still = await height();
+  const towards = await height(450);
+  const away = await height(620);
+  assert.ok(towards > still + 0.5, `towards ${towards}, still ${still}`);
+  assert.ok(away < still - 0.5, `away ${away}, still ${still}`);
+  assert.ok(towards < 30, 'under the bar');
 });
