@@ -10,7 +10,8 @@
   const { players, ball } = scene;
   const { CONTACT } = F.constants;
   const { REACH_Z, HARD_BALL, AGAINST, HARD_CLASH, NEAR_EXTRA, CARRY, RISE, AIR_SPEED, MIN_AIR,
-    CHIP_WITHIN, CHIP_SPEED, CHIP_HEIGHT, CHIP_BEND } = window.FootballConfig.air;
+    CHIP_WITHIN, CHIP_SPEED, CHIP_HEIGHT, CHIP_BEND,
+    KEEPER_Z } = window.FootballConfig.air;
   const NEAR = CONTACT + NEAR_EXTRA; // how close to the ball two opponents must be to squeeze it up
 
 
@@ -137,7 +138,11 @@
     ball.y = spot.y;
     hop.u = u;
     // Coming down, the first player it reaches brings it under control.
-    const trapper = u > 0.5 && ball.z <= REACH_Z && nearest(players, ball.x, ball.y, CONTACT);
+    // A keeper uses his hands: he stops it higher up, on the way up too (but not in
+    // the first moments, or he would catch again what has just come off him).
+    const keeper = u > 0.2 && ball.z <= KEEPER_Z
+      && players.find((p) => p.keeper && dist(p, ball) <= CONTACT);
+    const trapper = keeper || (u > 0.5 && ball.z <= REACH_Z && nearest(players, ball.x, ball.y, CONTACT));
     if (u >= 1 || trapper) {
       ball.z = 0;
       hop.done = true;

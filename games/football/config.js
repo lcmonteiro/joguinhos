@@ -110,6 +110,7 @@ window.FootballConfig = {
   // The ball in the air.
   air: {
     REACH_Z: 14,         // a player can play a ball no higher than this
+    KEEPER_Z: 30,        // ...and a keeper stops one this high: anything under the bar
     HARD_BALL: 260,      // closing speed of ball and player that pops it up
     AGAINST: 60,         // ...if the player is coming at it at least this fast
     HARD_CLASH: 170,     // closing speed of two opponents that pops it up
