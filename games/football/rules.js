@@ -192,6 +192,24 @@
     return { x, y };
   }
 
+  /**
+   * The edge of where p can run this turn: how far he gets in `rays` directions,
+   * stopping where his way does (the lines, a restart's circle, a keeper's box).
+   * The small areas, which he may cross but not end in, are not taken out here.
+   */
+  function walkable(p, rays = 180) {
+    return Array.from({ length: rays }, (_, i) => {
+      const a = (i / rays) * Math.PI * 2;
+      const tx = p.x + Math.cos(a);
+      const ty = p.y + Math.sin(a);
+      const far = maxMove(p) * stretch(p, tx, ty);
+      const end = sweep(p, p.x + Math.cos(a) * far, p.y + Math.sin(a) * far, {
+        inside: (x, y) => playerOk(p, x, y), step: 1,
+      });
+      return { x: end.x, y: end.y };
+    });
+  }
+
   function ballOk(x, y) {
     if (onPitch(x, y, B)) return true;
     // Past the goal line only through the goal mouth, up to the back of the net.
@@ -384,7 +402,7 @@
       TOUCH_REACH, PULL_RANGE, REACH_Z, BAR, TURN_SECONDS,
     },
     match, inArea, touchesArea, barred, other, holder, stretch, ovalReach, maxMove, maxKick, energyAfter, kickReach, spotOf, onPitch, clampToPitch,
-    ballOk, playerOk, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
+    ballOk, playerOk, walkable, limitPlayer, limitBall, firstStop, setPlayerPlan, setBallPlan, forcedBall, kickoffMate, passMissing, clearPlans, kickoff, ballIsOut, restart,
     endsChanged, winner,
   };
 })();

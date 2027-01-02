@@ -134,6 +134,45 @@
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
 
+  /** Adds the small area of `team`, widened by r: where a circle of that radius touches it. */
+  function areaPath(ctx, team, r) {
+    const { DEPTH, HALF } = window.FootballConfig.area;
+    const x = Math.min(S.ownLine(team), S.ownLine(team) + S.TEAMS[team].dir * DEPTH);
+    ctx.roundRect(x - r, FIELD.cy - HALF - r, DEPTH + r * 2, (HALF + r) * 2, r);
+  }
+
+  /** The outline of where player p can end his run: what he can't reach is left out. */
+  function drawWalkable(ctx, p) {
+    const edge = F.walkable(p);
+    const shape = () => {
+      ctx.beginPath();
+      for (const { x, y } of edge) ctx.lineTo(x, y);
+      ctx.closePath();
+    };
+    // The small areas he may not finish in.
+    const barred = ['home', 'away'].filter((team) => F.barred(p, S.ownLine(team), FIELD.cy, true));
+    ctx.save();
+    for (const team of barred) {
+      ctx.beginPath();
+      ctx.rect(0, 0, S.WIDTH, S.HEIGHT);
+      areaPath(ctx, team, p.r);
+      ctx.clip('evenodd');
+    }
+    shape();
+    ctx.stroke();
+    ctx.restore();
+    // Where an area cuts into his reach, its edge closes the outline.
+    ctx.save();
+    shape();
+    ctx.clip();
+    for (const team of barred) {
+      ctx.beginPath();
+      areaPath(ctx, team, p.r);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   /** The oval of how far something at `at` can go, for a player facing `heading`. */
   function reachOval(ctx, at, heading, base) {
     const long = base / (1 + OVAL); // half the long axis: base is the reach straight ahead
@@ -158,12 +197,12 @@
     const color = S.theme()[F.other(zone.team)].line;
     ctx.save();
     clipToPitch(ctx);
-    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
     S.circle(zone.x, zone.y, F.constants.BACK_OFF);
-    ctx.globalAlpha = 0.08; ctx.fill();
-    ctx.globalAlpha = 0.6; ctx.stroke();
+    ctx.globalAlpha = 0.6;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -196,18 +235,21 @@
 
     // How far the piece being dragged can go.
     if (selected) {
-      const from = pieceOf(selected);
-      const who = selected === 'ball' ? F.holder() : selected;
-      const base = selected !== 'ball' ? F.maxMove(selected) : who ? F.maxKick(who) : MAX_KICK;
       ctx.save();
       clipToPitch(ctx);
       ctx.globalAlpha = th.planOpacity * 0.4;
-      ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[me].line;
-      // No oval for a player with no energy left: he can't go anywhere.
-      ctx.beginPath();
-      if (who) { if (base > 0) reachOval(ctx, from, S.headingOf(who), base); }
-      else S.circle(from.x, from.y, base);
-      ctx.stroke();
+      if (selected === 'ball') {
+        const who = F.holder();
+        const base = who ? F.maxKick(who) : MAX_KICK;
+        ctx.strokeStyle = th.ball.line;
+        ctx.beginPath();
+        if (who) { if (base > 0) reachOval(ctx, ball, S.headingOf(who), base); }
+        else S.circle(ball.x, ball.y, base);
+        ctx.stroke();
+      } else if (F.maxMove(selected) > 0) { // with no energy left he can't go anywhere
+        ctx.strokeStyle = th[me].line;
+        drawWalkable(ctx, selected);
+      }
       ctx.restore();
     }
 
