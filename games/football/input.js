@@ -143,6 +143,34 @@
     ctx.ellipse(at.x + Math.cos(heading) * shift, at.y + Math.sin(heading) * shift, long, short, heading, 0, Math.PI * 2);
   }
 
+  /**
+   * How far player p can run from where he is: his oval, or, for an opponent of the
+   * team taking a restart, what is left of it outside the circle he may not enter.
+   */
+  function moveArea(ctx, p, base) {
+    const { zone } = F.match;
+    if (!zone || p.team === zone.team) { reachOval(ctx, p, S.headingOf(p), base); return; }
+    const ox = p.x - zone.x;
+    const oy = p.y - zone.y;
+    const out = ox * ox + oy * oy - F.constants.BACK_OFF ** 2; // below 0: he is inside already
+    ctx.beginPath();
+    for (let i = 0; i < 360; i++) {
+      const a = (i * Math.PI) / 180;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      let reach = base * F.stretch(p, p.x + dx, p.y + dy);
+      // A straight run stops where it would first come into the circle.
+      const half = ox * dx + oy * dy;
+      if (half < 0) {
+        const disc = half * half - out;
+        if (out <= 0) reach = 0;
+        else if (disc > 0) reach = Math.min(reach, -half - Math.sqrt(disc));
+      }
+      ctx.lineTo(p.x + dx * reach, p.y + dy * reach);
+    }
+    ctx.closePath();
+  }
+
   /** Keeps what is drawn next inside the lines. */
   function clipToPitch(ctx) {
     ctx.beginPath();
@@ -158,11 +186,10 @@
     const color = S.theme()[F.other(zone.team)].line;
     ctx.save();
     clipToPitch(ctx);
-    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
     S.circle(zone.x, zone.y, F.constants.BACK_OFF);
-    ctx.globalAlpha = 0.08; ctx.fill();
     ctx.globalAlpha = 0.6; ctx.stroke();
     ctx.restore();
   }
@@ -205,7 +232,8 @@
       ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[me].line;
       // No oval for a player with no energy left: he can't go anywhere.
       ctx.beginPath();
-      if (who) { if (base > 0) reachOval(ctx, from, S.headingOf(who), base); }
+      if (selected !== 'ball') { if (base > 0) moveArea(ctx, who, base); }
+      else if (who) reachOval(ctx, from, S.headingOf(who), base);
       else S.circle(from.x, from.y, base);
       ctx.stroke();
       ctx.restore();
