@@ -154,3 +154,33 @@ test('pressing a player fills where he may go, and leaves his own small area out
   await page.mouse.up();
   assert.deepStrictEqual(await look(), before);
 });
+
+test('around a restart the circle is not filled, nor is what lies behind it', async () => {
+  const page = await site.phone(site.GAME);
+  /** Screen spots along the run from a blue player towards the restart, and one clear of it. */
+  const spots = await page.evaluate(() => {
+    const S = window.FootballScene; const p = S.scene.players[1];
+    Object.assign(p, { x: 300, y: S.FIELD.cy, heading: 0 });
+    const at = (dx, dy) => S.toClient(p.x + dx, p.y + dy);
+    return { player: at(0, 0), inside: at(55, 8), behind: at(135, 8), clear: at(30, -60) };
+  });
+  const look = async () => Object.fromEntries(await Promise.all(['inside', 'behind', 'clear'].map(async (k) => [k,
+    (await page.screenshot({ clip: { x: spots[k].x - 1, y: spots[k].y - 1, width: 3, height: 3 } })).toString('base64')])));
+  const restartAt = (zone) => page.evaluate((z) => { window.Football.match.zone = z; window.FootballScene.drawScene(); }, zone);
+  const press = async () => {
+    await page.mouse.move(spots.player.x, spots.player.y); await page.mouse.down();
+    const seen = await look(); await page.mouse.up(); return seen;
+  };
+
+  await restartAt(null);
+  const bare = await look();
+  const free = await press();
+  assert.notStrictEqual(free.behind, bare.behind, 'in reach with no restart');
+
+  await restartAt({ x: 370, y: 260, team: 'away' });
+  assert.strictEqual((await look()).inside, bare.inside, 'the circle itself is not filled');
+  const held = await press();
+  assert.strictEqual(held.inside, bare.inside, 'not into the circle');
+  assert.strictEqual(held.behind, bare.behind, 'nor past it');
+  assert.notStrictEqual(held.clear, bare.clear, 'but beside it');
+});

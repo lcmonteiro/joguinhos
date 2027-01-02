@@ -163,15 +163,15 @@
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
     S.circle(zone.x, zone.y, F.constants.BACK_OFF);
-    ctx.globalAlpha = 0.08; ctx.fill();
-    ctx.globalAlpha = 0.6; ctx.stroke();
+    ctx.globalAlpha = 0.6; ctx.stroke(); // outline only: filled is where a player may go
     ctx.restore();
   }
 
   /**
    * Fills the part of the selected player's reach where he may finish his run: on the
    * pitch, and without the small areas barred to him, the circle around a restart he
-   * has to stay out of, and, for a keeper, whatever is outside his area.
+   * has to stay out of and what lies behind it, and, for a keeper, whatever is outside
+   * his area.
    */
   function fillAllowed(ctx, p, color) {
     const { DEPTH, HALF } = window.FootballConfig.area;
@@ -197,12 +197,30 @@
       const area = strip(team, DEPTH, HALF);
       if (F.barred(p, area.middle.x, area.middle.y, true)) without(() => ctx.rect(area.x, area.y, area.w, area.h));
     }
-    if (zone && p.team !== zone.team) without(() => ctx.arc(zone.x, zone.y, BACK_OFF, 0, Math.PI * 2));
     if (p.keeper) {
       const box = strip(p.team, BOX, BOX);
       ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
     }
-    reachOval(ctx, p, S.headingOf(p), F.maxMove(p));
+    // A run is straight, so around a restart each way out stops at the circle (a player
+    // already inside it may only move away from its centre).
+    const keptOut = zone && p.team !== zone.team
+      ? Math.min(BACK_OFF, Math.hypot(p.x - zone.x, p.y - zone.y)) : 0;
+    ctx.beginPath();
+    for (let i = 0; i < 180; i++) {
+      const way = (i * Math.PI) / 90;
+      const dx = Math.cos(way);
+      const dy = Math.sin(way);
+      let far = F.maxMove(p) * F.stretch(p, p.x + dx, p.y + dy);
+      if (keptOut) {
+        // Where this way first comes within `keptOut` of the restart, if it does.
+        const along = (zone.x - p.x) * dx + (zone.y - p.y) * dy;
+        const miss = keptOut ** 2 - ((zone.x - p.x) ** 2 + (zone.y - p.y) ** 2 - along ** 2);
+        const meets = along - Math.sqrt(Math.max(miss, 0));
+        if (along > 0 && miss > 0) far = Math.min(far, Math.max(meets, 0));
+      }
+      ctx.lineTo(p.x + dx * far, p.y + dy * far);
+    }
+    ctx.closePath();
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.14;
     ctx.fill();
