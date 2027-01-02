@@ -168,6 +168,35 @@
   }
 
   /**
+   * The outline of how far player p can run: his oval, cut, for an opponent of the team
+   * taking a restart, at the circle he may not enter.
+   */
+  function reachShape(ctx, p) {
+    const { zone } = F.match;
+    const { BACK_OFF } = F.constants;
+    // A run is straight, so around a restart each way out stops at the circle (a player
+    // already inside it may only move away from its centre).
+    const keptOut = zone && p.team !== zone.team
+      ? Math.min(BACK_OFF, Math.hypot(p.x - zone.x, p.y - zone.y)) : 0;
+    ctx.beginPath();
+    for (let i = 0; i < 180; i++) {
+      const way = (i * Math.PI) / 90;
+      const dx = Math.cos(way);
+      const dy = Math.sin(way);
+      let far = F.maxMove(p) * F.stretch(p, p.x + dx, p.y + dy);
+      if (keptOut) {
+        // Where this way first comes within `keptOut` of the restart, if it does.
+        const along = (zone.x - p.x) * dx + (zone.y - p.y) * dy;
+        const miss = keptOut ** 2 - ((zone.x - p.x) ** 2 + (zone.y - p.y) ** 2 - along ** 2);
+        const meets = along - Math.sqrt(Math.max(miss, 0));
+        if (along > 0 && miss > 0) far = Math.min(far, Math.max(meets, 0));
+      }
+      ctx.lineTo(p.x + dx * far, p.y + dy * far);
+    }
+    ctx.closePath();
+  }
+
+  /**
    * Fills the part of the selected player's reach where he may finish his run: on the
    * pitch, and without the small areas barred to him, the circle around a restart he
    * has to stay out of and what lies behind it, and, for a keeper, whatever is outside
@@ -176,7 +205,6 @@
   function fillAllowed(ctx, p, color) {
     const { DEPTH, HALF } = window.FootballConfig.area;
     const { zone } = F.match;
-    const { BACK_OFF } = F.constants;
     const { BOX } = window.FootballConfig.board;
     const strip = (team, depth, half) => {
       const { dir } = S.TEAMS[team];
@@ -201,26 +229,7 @@
       const box = strip(p.team, BOX, BOX);
       ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
     }
-    // A run is straight, so around a restart each way out stops at the circle (a player
-    // already inside it may only move away from its centre).
-    const keptOut = zone && p.team !== zone.team
-      ? Math.min(BACK_OFF, Math.hypot(p.x - zone.x, p.y - zone.y)) : 0;
-    ctx.beginPath();
-    for (let i = 0; i < 180; i++) {
-      const way = (i * Math.PI) / 90;
-      const dx = Math.cos(way);
-      const dy = Math.sin(way);
-      let far = F.maxMove(p) * F.stretch(p, p.x + dx, p.y + dy);
-      if (keptOut) {
-        // Where this way first comes within `keptOut` of the restart, if it does.
-        const along = (zone.x - p.x) * dx + (zone.y - p.y) * dy;
-        const miss = keptOut ** 2 - ((zone.x - p.x) ** 2 + (zone.y - p.y) ** 2 - along ** 2);
-        const meets = along - Math.sqrt(Math.max(miss, 0));
-        if (along > 0 && miss > 0) far = Math.min(far, Math.max(meets, 0));
-      }
-      ctx.lineTo(p.x + dx * far, p.y + dy * far);
-    }
-    ctx.closePath();
+    reachShape(ctx, p);
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.14;
     ctx.fill();
@@ -266,7 +275,8 @@
       if (selected !== 'ball' && base > 0) fillAllowed(ctx, selected, th[me].line);
       // No oval for a player with no energy left: he can't go anywhere.
       ctx.beginPath();
-      if (who) { if (base > 0) reachOval(ctx, from, S.headingOf(who), base); }
+      if (selected !== 'ball') { if (base > 0) reachShape(ctx, selected); }
+      else if (who) reachOval(ctx, from, S.headingOf(who), base);
       else S.circle(from.x, from.y, base);
       ctx.stroke();
       ctx.restore();
