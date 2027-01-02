@@ -130,34 +130,30 @@ test('a defender running at the ball adds to the bounce, one running away takes 
   assert.ok(towards < 30, 'under the bar');
 });
 
-test('a run drawn into his own small area shows the area while it is being drawn', async () => {
+test('selecting a player who can reach his own small area marks it', async () => {
   const page = await site.phone(site.GAME);
-  const at = (x, y) => page.evaluate(([px, py]) => window.FootballScene.toClient(px, py), [x, y]);
-  /** Where the blue player n stands, and where his own goal line is. */
-  const place = (n) => page.evaluate((i) => {
+  /** Selects blue player n, standing `out` from his goal line, and says which area is marked. */
+  const marked = (n, out, energy = 1) => page.evaluate(([i, d, e]) => {
     const S = window.FootballScene; const p = S.scene.players[i];
-    p.x = S.FIELD.left + 90; p.y = S.FIELD.cy; S.drawScene();
-    return { x: p.x, y: p.y, line: S.FIELD.left };
-  }, n);
-  const refused = () => page.evaluate(() => window.Football.input.refused());
-  const drag = async (from, to) => {
-    const a = await at(from.x, from.y); const b = await at(to.x, to.y);
-    await page.mouse.move(a.x, a.y); await page.mouse.down();
-    await page.mouse.move(b.x, b.y, { steps: 8 });
-  };
+    Object.assign(p, { x: S.FIELD.left + d, y: S.FIELD.cy, energy: e });
+    window.Football.match.selected = p; S.drawScene();
+    return window.Football.input.noGoArea();
+  }, [n, out, energy]);
 
-  const own = await place(1);
-  await drag(own, { x: own.line + 20, y: own.y });
-  assert.strictEqual(await refused(), 'home');
-  await page.mouse.move(...Object.values(await at(own.x, own.y - 60)));
-  assert.strictEqual(await refused(), null, 'gone once the finger leaves the area');
-  await page.mouse.move(...Object.values(await at(own.line + 20, own.y)));
-  await page.mouse.up();
-  assert.strictEqual(await refused(), null, 'gone once the finger is lifted');
+  assert.strictEqual(await marked(1, 120), 'home');
+  assert.strictEqual(await marked(1, 400), null, 'too far away');
+  assert.strictEqual(await marked(1, 120, 0), null, 'no energy to get there');
+  assert.strictEqual(await marked(0, 120), null, 'the keeper may go there');
 
-  await page.evaluate(() => { window.Football.clearPlans(); window.FootballScene.scene.players[1].x = 300; window.FootballScene.scene.players[1].y = 60; });
-  const keeper = await place(0);
-  await drag(keeper, { x: keeper.line + 20, y: keeper.y });
-  assert.strictEqual(await refused(), null, 'the keeper may go there');
+  // A tap is enough: the mark is up while the finger is still down, before any drag.
+  const at = await page.evaluate(() => {
+    const S = window.FootballScene; const p = S.scene.players[1];
+    window.Football.match.selected = null;
+    Object.assign(p, { x: S.FIELD.left + 120, y: S.FIELD.cy, energy: 1 }); S.drawScene();
+    return S.toClient(p.x, p.y);
+  });
+  await page.mouse.move(at.x, at.y); await page.mouse.down();
+  assert.strictEqual(await page.evaluate(() => window.Football.input.noGoArea()), 'home');
   await page.mouse.up();
+  assert.strictEqual(await page.evaluate(() => window.Football.input.noGoArea()), null);
 });

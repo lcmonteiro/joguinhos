@@ -68,13 +68,6 @@
   }
 
   let drag = null;
-  let refused = null; // the team whose small area the player being dragged may not finish in
-
-  /** The small area a run to `pt` is being refused by, if any: its team. */
-  function refusedBy(sel, pt) {
-    if (sel === 'ball' || !F.barred(sel, pt.x, pt.y, true)) return null;
-    return F.touchesArea(sel.team, pt.x, pt.y, sel.r) ? sel.team : F.other(sel.team);
-  }
 
   // Some phones still scroll despite touch-action, and a drag that starts just beside a
   // piece or the board must not move the page either: nothing outside a dialog scrolls.
@@ -107,7 +100,6 @@
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved) {
       const to = S.toPitch(e.clientX, e.clientY);
-      refused = refusedBy(drag.hit, to);
       setTarget(drag.hit, to);
       F.controls.update();
       S.drawScene();
@@ -117,7 +109,6 @@
   function endDrag(e) {
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
-    refused = null;
     F.match.selected = null;
     F.controls.update();
     S.drawScene();
@@ -177,15 +168,37 @@
     ctx.restore();
   }
 
-  /** While a run is being drawn into a small area that refuses it: that area. */
-  function drawNoGoArea() {
-    if (F.match.phase !== 'plan' || !refused) return;
+  /**
+   * The team whose small area gets marked: that of the selected player, when he has the
+   * reach to get to it but may not finish a run there. Otherwise null.
+   */
+  function noGoArea() {
+    const p = F.match.selected;
+    if (F.match.phase !== 'plan' || !p || p === 'ball' || p === F.match.throwIn) return null;
     const { DEPTH, HALF } = window.FootballConfig.area;
-    const { dir } = S.TEAMS[refused];
+    const { dir } = S.TEAMS[p.team];
+    const line = dir > 0 ? FIELD.left : FIELD.right;
+    const reach = F.maxMove(p);
+    for (let into = 0; into <= DEPTH + p.r; into += 3) {
+      const x = line + dir * into;
+      for (let y = FIELD.cy - HALF - p.r; y <= FIELD.cy + HALF + p.r; y += 3) {
+        if (F.onPitch(x, y, R) && F.touchesArea(p.team, x, y, p.r) && F.barred(p, x, y, true)
+          && Math.hypot(x - p.x, y - p.y) <= reach * F.stretch(p, x, y)) return p.team;
+      }
+    }
+    return null;
+  }
+
+  /** The small area the selected player can reach but not stop in. */
+  function drawNoGoArea() {
+    const team = noGoArea();
+    if (!team) return;
+    const { DEPTH, HALF } = window.FootballConfig.area;
+    const { dir } = S.TEAMS[team];
     const line = dir > 0 ? FIELD.left : FIELD.right;
     const ctx = S.ctx;
     ctx.save();
-    ctx.strokeStyle = ctx.fillStyle = S.theme()[refused].line;
+    ctx.strokeStyle = ctx.fillStyle = S.theme()[team].line;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -265,5 +278,5 @@
     ctx.restore();
   };
 
-  F.input = { pick, refused: () => refused };
+  F.input = { pick, noGoArea };
 })();
