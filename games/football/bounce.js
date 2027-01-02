@@ -10,7 +10,7 @@
   const { players, ball } = scene;
   const { CONTACT, BAR } = F.constants;
   const { REACH_Z, HARD_BALL, AGAINST, HARD_CLASH, NEAR_EXTRA, CARRY, RISE, AIR_SPEED, MIN_AIR,
-    CHIP_WITHIN, CHIP_SPEED, CHIP_HEIGHT, CHIP_BEND,
+    CHIP_HEIGHT, CHIP_BEND,
     KEEPER_Z } = window.FootballConfig.air;
   const NEAR = CONTACT + NEAR_EXTRA; // how close to the ball two opponents must be to squeeze it up
 
@@ -78,22 +78,21 @@
   }
 
   /**
-   * A pass or shot (moving at v) has run into an opponent (moving at pv). Kicked from
-   * close to him, it bounces up, even if he is standing still, and never above the bar.
-   * What counts is the speed they meet at: a defender coming at the ball adds his
-   * speed to it, and the bounce goes higher and further; one moving away takes his
-   * off, and it stays lower and shorter. The angle they meet at matters: dead centre it pops up high and carries straight on over
-   * him; the further off centre, the more it glances away to that side and the lower
-   * it stays. The keeper saves it as before.
+   * A pass or shot (moving at v) has run into an outfield opponent (moving at pv).
+   * Whether it bounces up depends only on the speed they meet at: the ball's less
+   * his, so a run at the ball adds to it and a run away takes from it. The angle
+   * they meet at decides the rest: dead centre it pops up high and carries straight
+   * on over him; the further off centre, the more it glances away to that side and
+   * the lower it stays. It never goes over the bar. The keeper saves it as before.
    */
-  function fromShot(run, p, v, pv) {
+  function offOpponent(run, p, v, pv) {
     const b = run.ball;
-    if (run.hop || !b.passer || b.rebounded || p.keeper || p.team === b.passer.team) return false;
+    if (run.hop || !b.passer || p.keeper || p.team === b.passer.team) return false;
     // The ball as he meets it: its speed less his.
     const rx = v.x - pv.x;
     const ry = v.y - pv.y;
     const speed = Math.hypot(rx, ry);
-    if (Math.hypot(ball.x - b.sx, ball.y - b.sy) > CHIP_WITHIN || speed < CHIP_SPEED) return false;
+    if (speed < HARD_BALL) return false;
     // How much harder, or softer, than off a defender who is standing still.
     const power = clamp(speed / (Math.hypot(v.x, v.y) || 1), 0.5, 1.5);
     const across = clamp(dist(ball, { x: b.tx, y: b.ty }) * power, 50, 180);
@@ -158,5 +157,5 @@
     }
   }
 
-  F.bounce = { fromShot, fromKick, fromClash, fly, arcLength };
+  F.bounce = { offOpponent, fromKick, fromClash, fly, arcLength };
 })();

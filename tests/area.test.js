@@ -98,26 +98,24 @@ test('a player pushed into a small area stays there, but cannot plan to finish i
 
 const wall = { 5: [750, 296], 9: [710, 260] };
 
-test('a shot from very close bounces over a defender; from further away it is blocked', async () => {
+test('a fast shot bounces over a defender; one that has slowed down is blocked', async () => {
   const page = await site.phone(site.GAME);
   const close = await turn(page, { at: { ...wall, 3: [646, 260] }, ball: [668, 260], kick: [786, 260] });
   assert.ok(close.high > 14);
   assert.strictEqual(close.goal, 'home');
 
-  const far = await turn(page, { at: { ...wall, 3: [618, 260] }, ball: [640, 260], kick: [786, 260] });
+  const far = await turn(page, { at: { ...wall, 3: [448, 260] }, ball: [470, 260], kick: [786, 260] });
   assert.strictEqual(far.high, 0);
   assert.strictEqual(far.goal, null);
 });
 
-test('any kick into an opponent standing very close pops up, away from goal too', async () => {
+test('only the speed they meet at counts: a hard pass pops up, a soft one does not', async () => {
   const page = await site.phone(site.GAME);
-  // In midfield, dragging the ball onto him and a long way past him.
-  for (const to of [360, 600]) {
-    const r = await turn(page, { at: { 3: [300, 260], 8: [360, 260] }, ball: [322, 260], kick: [to, 260] });
-    assert.ok(r.high > 14, `kick to ${to}: ${r.high}`);
-  }
-  const far = await turn(page, { at: { 3: [300, 260], 8: [420, 260] }, ball: [322, 260], kick: [600, 260] });
-  assert.strictEqual(far.high, 0);
+  const pass = async (gap, to) => (await turn(page, {
+    at: { 3: [300, 260], 8: [322 + gap, 260] }, ball: [322, 260], kick: [to, 260],
+  })).high;
+  assert.ok(await pass(90, 620) > 14, 'a long pass, well away from the foot');
+  assert.strictEqual(await pass(38, 370), 0, 'a soft one, right next to him');
 });
 
 test('the keeper stops the high ball', async () => {

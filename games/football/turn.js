@@ -109,7 +109,8 @@
       if (!hit) { ball.x = x; ball.y = y; }
       else {
         const v = { x: (x - ball.x) / dt, y: (y - ball.y) / dt };
-        if (!F.bounce.fromShot(run, hit, v, velocity.get(hit)) && !F.bounce.fromKick(run, hit, v, velocity.get(hit))) b.stopped = true;
+        if (!F.bounce.offOpponent(run, hit, v, velocity.get(hit))
+          && !F.bounce.fromKick(run, hit, v, velocity.get(hit))) b.stopped = true;
       }
     }
     F.posts.clear();

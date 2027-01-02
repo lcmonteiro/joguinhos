@@ -113,17 +113,15 @@ window.FootballConfig = {
   air: {
     REACH_Z: 14,         // a player can play a ball no higher than this
     KEEPER_Z: 30,        // ...and a keeper stops one this high: anything under the bar
-    HARD_BALL: 260,      // closing speed of ball and player that pops it up
-    AGAINST: 60,         // ...if the player is coming at it at least this fast
+    HARD_BALL: 250,      // speed ball and player meet at that pops it up
+    AGAINST: 60,         // a team-mate or keeper only if coming at it at least this fast
     HARD_CLASH: 170,     // closing speed of two opponents that pops it up
     NEAR_EXTRA: 12,      // how close to the ball both must be for that, on top of touching it
     CARRY: 0.55,         // flight across the pitch for each unit of closing speed
     RISE: 0.4,           // height of the top of the flight, per unit across
     AIR_SPEED: 260,      // how fast it crosses the pitch while in the air
     MIN_AIR: 0.35,       // never quicker than this, so the hop can be seen
-    CHIP_WITHIN: 30,     // a pass or shot that has gone no further than this bounces up off an opponent...
-    CHIP_SPEED: 0,       // ...if they meet at least this fast (0: however softly it was kicked)
-    CHIP_HEIGHT: 26,     // top of a dead-centre bounce: above REACH_Z to clear him, under BAR to go in
+    CHIP_HEIGHT: 26,     // top of a dead-centre bounce off an opponent: above REACH_Z to clear him, under BAR to go in
     CHIP_BEND: 0.6,      // how much an off-centre hit turns the ball: 0 not at all, 1 a full glance
   },
 
