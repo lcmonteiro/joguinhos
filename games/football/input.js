@@ -99,7 +99,8 @@
     if (!drag || e.pointerId !== drag.id || F.match.phase !== 'plan' || F.match.locked) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved) {
-      setTarget(drag.hit, S.toPitch(e.clientX, e.clientY));
+      const to = S.toPitch(e.clientX, e.clientY);
+      setTarget(drag.hit, to);
       F.controls.update();
       S.drawScene();
     }
@@ -150,20 +151,89 @@
     ctx.clip();
   }
 
-  /** The circle the other team has to stay out of while a restart is taken. */
+  /** The circle of the team taking a restart: the other team has to stay out of it. */
   function drawZone() {
     const { zone } = F.match;
     if (!zone) return;
     const ctx = S.ctx;
-    const color = S.theme()[F.other(zone.team)].line;
+    const color = S.theme()[zone.team].line; // the colour of whoever takes the restart
     ctx.save();
     clipToPitch(ctx);
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
     S.circle(zone.x, zone.y, F.constants.BACK_OFF);
-    ctx.globalAlpha = 0.08; ctx.fill();
+    ctx.globalAlpha = 0.14; ctx.fill();
     ctx.globalAlpha = 0.6; ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * The outline of how far player p can run: his oval, cut, for an opponent of the team
+   * taking a restart, at the circle he may not enter.
+   */
+  function reachShape(ctx, p) {
+    const { zone } = F.match;
+    const { BACK_OFF } = F.constants;
+    // A run is straight, so around a restart each way out stops at the circle (a player
+    // already inside it may only move away from its centre).
+    const keptOut = zone && p.team !== zone.team
+      ? Math.min(BACK_OFF, Math.hypot(p.x - zone.x, p.y - zone.y)) : 0;
+    ctx.beginPath();
+    for (let i = 0; i < 180; i++) {
+      const way = (i * Math.PI) / 90;
+      const dx = Math.cos(way);
+      const dy = Math.sin(way);
+      let far = F.maxMove(p) * F.stretch(p, p.x + dx, p.y + dy);
+      if (keptOut) {
+        // Where this way first comes within `keptOut` of the restart, if it does.
+        const along = (zone.x - p.x) * dx + (zone.y - p.y) * dy;
+        const miss = keptOut ** 2 - ((zone.x - p.x) ** 2 + (zone.y - p.y) ** 2 - along ** 2);
+        const meets = along - Math.sqrt(Math.max(miss, 0));
+        if (along > 0 && miss > 0) far = Math.min(far, Math.max(meets, 0));
+      }
+      ctx.lineTo(p.x + dx * far, p.y + dy * far);
+    }
+    ctx.closePath();
+  }
+
+  /**
+   * Fills the part of the selected player's reach where he may finish his run: on the
+   * pitch, and without the small areas barred to him, the circle around a restart he
+   * has to stay out of and what lies behind it, and, for a keeper, whatever is outside
+   * his area.
+   */
+  function fillAllowed(ctx, p, color) {
+    const { DEPTH, HALF } = window.FootballConfig.area;
+    const { zone } = F.match;
+    const { BOX } = window.FootballConfig.board;
+    const strip = (team, depth, half) => {
+      const { dir } = S.TEAMS[team];
+      const line = dir > 0 ? FIELD.left : FIELD.right;
+      return { x: Math.min(line, line + dir * depth), y: FIELD.cy - half, w: depth, h: half * 2,
+        middle: { x: line + (dir * depth) / 2, y: FIELD.cy } };
+    };
+    /** Keeps what is drawn next out of the shape `add` draws. */
+    const without = (add) => {
+      ctx.beginPath();
+      ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
+      add();
+      ctx.clip('evenodd');
+    };
+    ctx.save();
+    clipToPitch(ctx);
+    for (const team of [p.team, F.other(p.team)]) {
+      const area = strip(team, DEPTH, HALF);
+      if (F.barred(p, area.middle.x, area.middle.y, true)) without(() => ctx.rect(area.x, area.y, area.w, area.h));
+    }
+    if (p.keeper) {
+      const box = strip(p.team, BOX, BOX);
+      ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
+    }
+    reachShape(ctx, p);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.14;
+    ctx.fill();
     ctx.restore();
   }
 
@@ -203,9 +273,11 @@
       clipToPitch(ctx);
       ctx.globalAlpha = th.planOpacity * 0.4;
       ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[me].line;
+      if (selected !== 'ball' && base > 0) fillAllowed(ctx, selected, th[me].line);
       // No oval for a player with no energy left: he can't go anywhere.
       ctx.beginPath();
-      if (who) { if (base > 0) reachOval(ctx, from, S.headingOf(who), base); }
+      if (selected !== 'ball') { if (base > 0) reachShape(ctx, selected); }
+      else if (who) reachOval(ctx, from, S.headingOf(who), base);
       else S.circle(from.x, from.y, base);
       ctx.stroke();
       ctx.restore();
