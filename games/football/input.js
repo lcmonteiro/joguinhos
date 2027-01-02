@@ -151,19 +151,20 @@
     ctx.clip();
   }
 
-  /** The circle the other team has to stay out of while a restart is taken. */
+  /** The circle of the team taking a restart: the other team has to stay out of it. */
   function drawZone() {
     const { zone } = F.match;
     if (!zone) return;
     const ctx = S.ctx;
-    const color = S.theme()[F.other(zone.team)].line;
+    const color = S.theme()[zone.team].line; // the colour of whoever takes the restart
     ctx.save();
     clipToPitch(ctx);
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
     S.circle(zone.x, zone.y, F.constants.BACK_OFF);
-    ctx.globalAlpha = 0.6; ctx.stroke(); // outline only: filled is where a player may go
+    ctx.globalAlpha = 0.14; ctx.fill();
+    ctx.globalAlpha = 0.6; ctx.stroke();
     ctx.restore();
   }
 

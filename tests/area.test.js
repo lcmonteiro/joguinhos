@@ -155,7 +155,7 @@ test('pressing a player fills where he may go, and leaves his own small area out
   assert.deepStrictEqual(await look(), before);
 });
 
-test('around a restart the circle is not filled, nor is what lies behind it', async () => {
+test('a player kept away from a restart has no walkable fill in the circle or behind it', async () => {
   const page = await site.phone(site.GAME);
   /** Screen spots along the run from a blue player towards the restart, and one clear of it. */
   const spots = await page.evaluate(() => {
@@ -178,9 +178,10 @@ test('around a restart the circle is not filled, nor is what lies behind it', as
   assert.notStrictEqual(free.behind, bare.behind, 'in reach with no restart');
 
   await restartAt({ x: 370, y: 260, team: 'away' });
-  assert.strictEqual((await look()).inside, bare.inside, 'the circle itself is not filled');
+  const marked = await look();
+  assert.notStrictEqual(marked.inside, bare.inside, 'the circle itself is filled');
   const held = await press();
-  assert.strictEqual(held.inside, bare.inside, 'not into the circle');
+  assert.strictEqual(held.inside, marked.inside, 'not into the circle');
   assert.strictEqual(held.behind, bare.behind, 'nor past it');
   assert.notStrictEqual(held.clear, bare.clear, 'but beside it');
 });
