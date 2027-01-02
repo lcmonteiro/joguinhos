@@ -169,42 +169,43 @@
   }
 
   /**
-   * The team whose small area gets marked: that of the selected player, when he has the
-   * reach to get to it but may not finish a run there. Otherwise null.
+   * Fills the part of the selected player's reach where he may finish his run: on the
+   * pitch, and without the small areas barred to him, the circle around a restart he
+   * has to stay out of, and, for a keeper, whatever is outside his area.
    */
-  function noGoArea() {
-    const p = F.match.selected;
-    if (F.match.phase !== 'plan' || !p || p === 'ball' || p === F.match.throwIn) return null;
+  function fillAllowed(ctx, p, color) {
     const { DEPTH, HALF } = window.FootballConfig.area;
-    const { dir } = S.TEAMS[p.team];
-    const line = dir > 0 ? FIELD.left : FIELD.right;
-    const reach = F.maxMove(p);
-    for (let into = 0; into <= DEPTH + p.r; into += 3) {
-      const x = line + dir * into;
-      for (let y = FIELD.cy - HALF - p.r; y <= FIELD.cy + HALF + p.r; y += 3) {
-        if (F.onPitch(x, y, R) && F.touchesArea(p.team, x, y, p.r) && F.barred(p, x, y, true)
-          && Math.hypot(x - p.x, y - p.y) <= reach * F.stretch(p, x, y)) return p.team;
-      }
-    }
-    return null;
-  }
-
-  /** The small area the selected player can reach but not stop in. */
-  function drawNoGoArea() {
-    const team = noGoArea();
-    if (!team) return;
-    const { DEPTH, HALF } = window.FootballConfig.area;
-    const { dir } = S.TEAMS[team];
-    const line = dir > 0 ? FIELD.left : FIELD.right;
-    const ctx = S.ctx;
+    const { zone } = F.match;
+    const { BACK_OFF } = F.constants;
+    const { BOX } = window.FootballConfig.board;
+    const strip = (team, depth, half) => {
+      const { dir } = S.TEAMS[team];
+      const line = dir > 0 ? FIELD.left : FIELD.right;
+      return { x: Math.min(line, line + dir * depth), y: FIELD.cy - half, w: depth, h: half * 2,
+        middle: { x: line + (dir * depth) / 2, y: FIELD.cy } };
+    };
+    /** Keeps what is drawn next out of the shape `add` draws. */
+    const without = (add) => {
+      ctx.beginPath();
+      ctx.rect(FIELD.left, FIELD.top, FIELD.right - FIELD.left, FIELD.bottom - FIELD.top);
+      add();
+      ctx.clip('evenodd');
+    };
     ctx.save();
-    ctx.strokeStyle = ctx.fillStyle = S.theme()[team].line;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.rect(Math.min(line, line + dir * DEPTH), FIELD.cy - HALF, DEPTH, HALF * 2);
-    ctx.globalAlpha = 0.08; ctx.fill();
-    ctx.globalAlpha = 0.6; ctx.stroke();
+    clipToPitch(ctx);
+    for (const team of [p.team, F.other(p.team)]) {
+      const area = strip(team, DEPTH, HALF);
+      if (F.barred(p, area.middle.x, area.middle.y, true)) without(() => ctx.rect(area.x, area.y, area.w, area.h));
+    }
+    if (zone && p.team !== zone.team) without(() => ctx.arc(zone.x, zone.y, BACK_OFF, 0, Math.PI * 2));
+    if (p.keeper) {
+      const box = strip(p.team, BOX, BOX);
+      ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
+    }
+    reachOval(ctx, p, S.headingOf(p), F.maxMove(p));
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.14;
+    ctx.fill();
     ctx.restore();
   }
 
@@ -226,7 +227,6 @@
 
   hooks.under = function () {
     drawZone();
-    drawNoGoArea();
     drawOffsideLine();
     const { phase, selected, plans, ballPlan, me } = F.match;
     if (phase !== 'plan') return;
@@ -245,6 +245,7 @@
       clipToPitch(ctx);
       ctx.globalAlpha = th.planOpacity * 0.4;
       ctx.strokeStyle = selected === 'ball' ? th.ball.line : th[me].line;
+      if (selected !== 'ball' && base > 0) fillAllowed(ctx, selected, th[me].line);
       // No oval for a player with no energy left: he can't go anywhere.
       ctx.beginPath();
       if (who) { if (base > 0) reachOval(ctx, from, S.headingOf(who), base); }
@@ -278,5 +279,5 @@
     ctx.restore();
   };
 
-  F.input = { pick, noGoArea };
+  F.input = { pick };
 })();

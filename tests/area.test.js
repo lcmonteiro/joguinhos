@@ -130,30 +130,27 @@ test('a defender running at the ball adds to the bounce, one running away takes 
   assert.ok(towards < 30, 'under the bar');
 });
 
-test('selecting a player who can reach his own small area marks it', async () => {
+test('pressing a player fills where he may go, and leaves his own small area out', async () => {
   const page = await site.phone(site.GAME);
-  /** Selects blue player n, standing `out` from his goal line, and says which area is marked. */
-  const marked = (n, out, energy = 1) => page.evaluate(([i, d, e]) => {
-    const S = window.FootballScene; const p = S.scene.players[i];
-    Object.assign(p, { x: S.FIELD.left + d, y: S.FIELD.cy, energy: e });
-    window.Football.match.selected = p; S.drawScene();
-    return window.Football.input.noGoArea();
-  }, [n, out, energy]);
-
-  assert.strictEqual(await marked(1, 120), 'home');
-  assert.strictEqual(await marked(1, 400), null, 'too far away');
-  assert.strictEqual(await marked(1, 120, 0), null, 'no energy to get there');
-  assert.strictEqual(await marked(0, 120), null, 'the keeper may go there');
-
-  // A tap is enough: the mark is up while the finger is still down, before any drag.
-  const at = await page.evaluate(() => {
+  await page.evaluate(() => {
     const S = window.FootballScene; const p = S.scene.players[1];
-    window.Football.match.selected = null;
-    Object.assign(p, { x: S.FIELD.left + 120, y: S.FIELD.cy, energy: 1 }); S.drawScene();
-    return S.toClient(p.x, p.y);
+    Object.assign(p, { x: S.FIELD.left + 70, y: S.FIELD.cy }); S.drawScene();
   });
-  await page.mouse.move(at.x, at.y); await page.mouse.down();
-  assert.strictEqual(await page.evaluate(() => window.Football.input.noGoArea()), 'home');
+  /** Screen spots, x out from his goal line: in his reach, in his small area, and beyond his reach. */
+  const spots = await page.evaluate(() => {
+    const S = window.FootballScene; const p = S.scene.players[1];
+    const at = (x, dy) => S.toClient(S.FIELD.left + x, S.FIELD.cy + dy);
+    return { player: S.toClient(p.x, p.y), free: at(100, 45), small: at(28, 25), far: at(330, 45) };
+  });
+  const look = async () => Object.fromEntries(await Promise.all(['free', 'small', 'far'].map(async (k) => [k,
+    (await page.screenshot({ clip: { x: spots[k].x - 1, y: spots[k].y - 1, width: 3, height: 3 } })).toString('base64')])));
+
+  const before = await look();
+  await page.mouse.move(spots.player.x, spots.player.y); await page.mouse.down();
+  const pressed = await look();
+  assert.notStrictEqual(pressed.free, before.free, 'filled where he may go');
+  assert.strictEqual(pressed.small, before.small, 'not in his own small area');
+  assert.strictEqual(pressed.far, before.far, 'not beyond his reach');
   await page.mouse.up();
-  assert.strictEqual(await page.evaluate(() => window.Football.input.noGoArea()), null);
+  assert.deepStrictEqual(await look(), before);
 });
