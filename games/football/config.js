@@ -121,8 +121,8 @@ window.FootballConfig = {
     RISE: 0.4,           // height of the top of the flight, per unit across
     AIR_SPEED: 260,      // how fast it crosses the pitch while in the air
     MIN_AIR: 0.35,       // never quicker than this, so the hop can be seen
-    CHIP_WITHIN: 30,     // a shot that has gone no further than this bounces up off a defender...
-    CHIP_SPEED: 200,     // ...if it is still at least this fast
+    CHIP_WITHIN: 30,     // a pass or shot that has gone no further than this bounces up off an opponent...
+    CHIP_SPEED: 0,       // ...if they meet at least this fast (0: however softly it was kicked)
     CHIP_HEIGHT: 26,     // top of a dead-centre bounce: above REACH_Z to clear him, under BAR to go in
     CHIP_BEND: 0.6,      // how much an off-centre hit turns the ball: 0 not at all, 1 a full glance
   },

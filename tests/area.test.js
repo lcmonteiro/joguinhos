@@ -109,6 +109,17 @@ test('a shot from very close bounces over a defender; from further away it is bl
   assert.strictEqual(far.goal, null);
 });
 
+test('any kick into an opponent standing very close pops up, away from goal too', async () => {
+  const page = await site.phone(site.GAME);
+  // In midfield, dragging the ball onto him and a long way past him.
+  for (const to of [360, 600]) {
+    const r = await turn(page, { at: { 3: [300, 260], 8: [360, 260] }, ball: [322, 260], kick: [to, 260] });
+    assert.ok(r.high > 14, `kick to ${to}: ${r.high}`);
+  }
+  const far = await turn(page, { at: { 3: [300, 260], 8: [420, 260] }, ball: [322, 260], kick: [600, 260] });
+  assert.strictEqual(far.high, 0);
+});
+
 test('the keeper stops the high ball', async () => {
   const page = await site.phone(site.GAME);
   const saved = await turn(page, { at: { 5: [750, 262], 9: [710, 260], 3: [646, 260] }, ball: [668, 260], kick: [786, 260] });

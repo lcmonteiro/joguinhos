@@ -78,8 +78,8 @@
   }
 
   /**
-   * A shot (moving at v) has run into a defender (moving at pv). Hit hard from close
-   * to him, it bounces up, even if he is standing still, and never above the bar.
+   * A pass or shot (moving at v) has run into an opponent (moving at pv). Kicked from
+   * close to him, it bounces up, even if he is standing still, and never above the bar.
    * What counts is the speed they meet at: a defender coming at the ball adds his
    * speed to it, and the bounce goes higher and further; one moving away takes his
    * off, and it stays lower and shorter. The angle they meet at matters: dead centre it pops up high and carries straight on over
@@ -88,7 +88,7 @@
    */
   function fromShot(run, p, v, pv) {
     const b = run.ball;
-    if (run.hop || !b.shot || b.rebounded || p.keeper || p.team === b.passer.team) return false;
+    if (run.hop || !b.passer || b.rebounded || p.keeper || p.team === b.passer.team) return false;
     // The ball as he meets it: its speed less his.
     const rx = v.x - pv.x;
     const ry = v.y - pv.y;
