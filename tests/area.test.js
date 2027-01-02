@@ -129,3 +129,35 @@ test('a defender running at the ball adds to the bounce, one running away takes 
   assert.ok(away < still - 0.5, `away ${away}, still ${still}`);
   assert.ok(towards < 30, 'under the bar');
 });
+
+test('a run drawn into his own small area shows the area while it is being drawn', async () => {
+  const page = await site.phone(site.GAME);
+  const at = (x, y) => page.evaluate(([px, py]) => window.FootballScene.toClient(px, py), [x, y]);
+  /** Where the blue player n stands, and where his own goal line is. */
+  const place = (n) => page.evaluate((i) => {
+    const S = window.FootballScene; const p = S.scene.players[i];
+    p.x = S.FIELD.left + 90; p.y = S.FIELD.cy; S.drawScene();
+    return { x: p.x, y: p.y, line: S.FIELD.left };
+  }, n);
+  const refused = () => page.evaluate(() => window.Football.input.refused());
+  const drag = async (from, to) => {
+    const a = await at(from.x, from.y); const b = await at(to.x, to.y);
+    await page.mouse.move(a.x, a.y); await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+  };
+
+  const own = await place(1);
+  await drag(own, { x: own.line + 20, y: own.y });
+  assert.strictEqual(await refused(), 'home');
+  await page.mouse.move(...Object.values(await at(own.x, own.y - 60)));
+  assert.strictEqual(await refused(), null, 'gone once the finger leaves the area');
+  await page.mouse.move(...Object.values(await at(own.line + 20, own.y)));
+  await page.mouse.up();
+  assert.strictEqual(await refused(), null, 'gone once the finger is lifted');
+
+  await page.evaluate(() => { window.Football.clearPlans(); window.FootballScene.scene.players[1].x = 300; window.FootballScene.scene.players[1].y = 60; });
+  const keeper = await place(0);
+  await drag(keeper, { x: keeper.line + 20, y: keeper.y });
+  assert.strictEqual(await refused(), null, 'the keeper may go there');
+  await page.mouse.up();
+});

@@ -68,6 +68,13 @@
   }
 
   let drag = null;
+  let refused = null; // the team whose small area the player being dragged may not finish in
+
+  /** The small area a run to `pt` is being refused by, if any: its team. */
+  function refusedBy(sel, pt) {
+    if (sel === 'ball' || !F.barred(sel, pt.x, pt.y, true)) return null;
+    return F.touchesArea(sel.team, pt.x, pt.y, sel.r) ? sel.team : F.other(sel.team);
+  }
 
   // Some phones still scroll despite touch-action, and a drag that starts just beside a
   // piece or the board must not move the page either: nothing outside a dialog scrolls.
@@ -99,7 +106,9 @@
     if (!drag || e.pointerId !== drag.id || F.match.phase !== 'plan' || F.match.locked) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (drag.moved) {
-      setTarget(drag.hit, S.toPitch(e.clientX, e.clientY));
+      const to = S.toPitch(e.clientX, e.clientY);
+      refused = refusedBy(drag.hit, to);
+      setTarget(drag.hit, to);
       F.controls.update();
       S.drawScene();
     }
@@ -108,6 +117,7 @@
   function endDrag(e) {
     if (!drag || e.pointerId !== drag.id) return;
     drag = null;
+    refused = null;
     F.match.selected = null;
     F.controls.update();
     S.drawScene();
@@ -167,6 +177,24 @@
     ctx.restore();
   }
 
+  /** While a run is being drawn into a small area that refuses it: that area. */
+  function drawNoGoArea() {
+    if (F.match.phase !== 'plan' || !refused) return;
+    const { DEPTH, HALF } = window.FootballConfig.area;
+    const { dir } = S.TEAMS[refused];
+    const line = dir > 0 ? FIELD.left : FIELD.right;
+    const ctx = S.ctx;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = S.theme()[refused].line;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.rect(Math.min(line, line + dir * DEPTH), FIELD.cy - HALF, DEPTH, HALF * 2);
+    ctx.globalAlpha = 0.08; ctx.fill();
+    ctx.globalAlpha = 0.6; ctx.stroke();
+    ctx.restore();
+  }
+
   /** While the ball is pressed and a team-mate is offside: the line he is beyond. */
   function drawOffsideLine() {
     const { phase, selected, me, noOffside } = F.match;
@@ -185,6 +213,7 @@
 
   hooks.under = function () {
     drawZone();
+    drawNoGoArea();
     drawOffsideLine();
     const { phase, selected, plans, ballPlan, me } = F.match;
     if (phase !== 'plan') return;
@@ -236,5 +265,5 @@
     ctx.restore();
   };
 
-  F.input = { pick };
+  F.input = { pick, refused: () => refused };
 })();
